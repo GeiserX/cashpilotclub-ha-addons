@@ -92,7 +92,7 @@ jobs:
           done
 
   build:
-    name: Build and start (${{ matrix.platform }})
+    name: Build (${{ matrix.platform }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -112,7 +112,10 @@ jobs:
             'echo "policy digest: $(cat /etc/cashpilotclub/policy.digest)"; echo "helper image: $(cat /etc/cashpilotclub/helper.image)"; cat /etc/cashpilotclub/sockguard.yaml'
       # No Docker socket is mounted, as with Protection mode on: the launcher
       # must start the dashboard alone, and the image's healthcheck must pass.
+      # amd64 only: qemu's user-mode emulation refuses seccomp filters, and the
+      # launcher rightly refuses to start a child without one.
       - name: Start it without Docker access
+        if: matrix.platform == 'linux/amd64'
         run: |
           set -euo pipefail
           docker run -d --name addon --platform "${{ matrix.platform }}" --init -v addon-data:/data cashpilotclub-addon:ci

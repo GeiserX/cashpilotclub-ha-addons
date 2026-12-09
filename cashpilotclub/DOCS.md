@@ -134,4 +134,5 @@ worker or proxy again by itself. It stops the add-on when:
 - the proxy fails its self-check (`sockguard verify`) three times in a row;
 - the worker fails its health check for five minutes.
 
-Only the Watchdog then starts the add-on again. The add-on's **Log** tab says which of these happened.
+The Watchdog also starts the add-on again when the dashboard fails the image's health check (`/api/health`)
+three times in a row. Only the Watchdog then starts the add-on again. The add-on's **Log** tab says which of these happened.

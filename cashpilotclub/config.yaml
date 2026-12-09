@@ -6,9 +6,6 @@ url: https://github.com/GeiserX/cashpilotclub-ha-addons/tree/main/cashpilotclub
 arch:
   - aarch64
   - amd64
-init: true
-startup: application
-boot: auto
 # The host's Docker socket, for the socket proxy alone. Needs Protection mode
 # off; DOCS.md says what that grants. Without it the dashboard runs alone.
 docker_api: true
@@ -23,7 +20,6 @@ ports:
 ports_description:
   8080/tcp: Dashboard for workers on other machines (not needed for the sidebar)
 tmpfs: true
-watchdog: http://[HOST]:[PORT:8080]/api/health
 # The database runs in WAL mode: a backup stops the add-on for a few seconds.
 backup: cold
 backup_exclude:

@@ -47,7 +47,8 @@ def test_least_privilege(config):
     assert config["arch"] == ["aarch64", "amd64"]
     assert config["ingress"] is True and config["ingress_port"] == 8080
     assert config["ports"] == {"8080/tcp": None}
-    assert config["watchdog"].endswith("/api/health")
+    # Supervisor's watchdog follows the image's HEALTHCHECK; the watchdog key is obsolete.
+    assert "watchdog" not in config
     assert config["backup"] == "cold"
 
 

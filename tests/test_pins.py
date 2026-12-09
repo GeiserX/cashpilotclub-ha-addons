@@ -84,3 +84,11 @@ def test_the_full_add_on_explains_protection_mode():
 @pytest.mark.parametrize(("folder", "config"), [("cashpilotclub", FULL), ("cashpilotclub_dashboard", DASHBOARD)])
 def test_the_changelog_names_the_version(folder, config):
     assert f"## {config['version']}\n" in (ROOT / folder / "CHANGELOG.md").read_text()
+
+
+def test_the_image_has_a_real_healthcheck_on_the_dashboard():
+    # Supervisor waits for "healthy" when the image has any healthcheck, and
+    # HEALTHCHECK NONE still counts as one: the add-on would stay in "startup".
+    assert not re.search(r"^HEALTHCHECK NONE", DOCKERFILE, re.M)
+    check = re.search(r"^HEALTHCHECK .*\n.*$", DOCKERFILE, re.M)
+    assert check and "8080" in check.group(0) and "/api/health" in check.group(0)

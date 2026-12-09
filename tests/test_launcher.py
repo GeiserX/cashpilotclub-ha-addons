@@ -6,6 +6,8 @@ import os
 import socket
 import stat
 import subprocess
+import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -81,9 +83,10 @@ class TestDockerSocket:
         path.write_text("")
         assert launcher.docker_socket(path) is None
 
-    def test_a_socket_gives_its_full_stat(self, tmp_path):
-        path = tmp_path / "s"
-        with socket.socket(socket.AF_UNIX) as sock:
+    def test_a_socket_gives_its_full_stat(self):
+        # A short folder: pytest's tmp_path can pass the 104-byte socket path limit on macOS.
+        with tempfile.TemporaryDirectory(dir="/tmp") as folder, socket.socket(socket.AF_UNIX) as sock:
+            path = Path(folder) / "s"
             sock.bind(str(path))
             st = launcher.docker_socket(path)
             assert (st.st_uid, st.st_gid, st.st_mode) == (

@@ -1,0 +1,22 @@
+[project]
+name = "cashpilotclub-ha-addons"
+version = "0.1.0"
+description = "Tests for the CashPilotClub Home Assistant add-ons"
+requires-python = ">=3.12"
+license = "MIT"
+
+[dependency-groups]
+dev = ["pytest>=8", "pyyaml>=6", "ruff>=0.8"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["launcher", "render_policy", "seccomp"]

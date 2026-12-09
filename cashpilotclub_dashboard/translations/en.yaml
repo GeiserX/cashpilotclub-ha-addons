@@ -1,0 +1,2 @@
+network:
+  8080/tcp: Dashboard for workers on other machines (not needed for the sidebar)

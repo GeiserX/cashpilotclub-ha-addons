@@ -1,0 +1,34 @@
+name: CashPilotClub Dashboard
+# The version is the tag of the published dashboard image Supervisor pulls.
+version: "3.6.0"
+slug: cashpilotclub_dashboard
+description: CashPilotClub's dashboard alone, for workers on other machines; no Docker access needed
+url: https://github.com/GeiserX/cashpilotclub-ha-addons/tree/main/cashpilotclub_dashboard
+image: drumsergio/cashpilot
+arch:
+  - aarch64
+  - amd64
+startup: application
+boot: auto
+ingress: true
+ingress_port: 8080
+panel_icon: mdi:cash-multiple
+panel_title: CashPilotClub
+# Closed by default: set a host port so workers on other machines can reach it.
+ports:
+  8080/tcp: null
+ports_description:
+  8080/tcp: Dashboard for workers on other machines (not needed for the sidebar)
+environment:
+  # Home Assistant's ingress proxy; only its X-Ingress-Path is believed.
+  CASHPILOT_BASE_PATH_PROXIES: 172.30.32.2
+  # The enrollment key lives with the rest of the dashboard's data.
+  CASHPILOT_FLEET_DIR: /data
+  CASHPILOT_FLEET_PORT: "off"
+watchdog: http://[HOST]:[PORT:8080]/api/health
+backup: cold
+backup_exclude:
+  - ipgeo.sqlite*
+  - .tls_*
+  - .fleet_tls.lock
+timeout: 30

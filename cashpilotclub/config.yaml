@@ -1,0 +1,37 @@
+name: CashPilotClub
+version: "0.1.0"
+slug: cashpilotclub
+description: Run CashPilotClub's dashboard and its earners on this Home Assistant machine
+url: https://github.com/GeiserX/cashpilotclub-ha-addons/tree/main/cashpilotclub
+arch:
+  - aarch64
+  - amd64
+init: true
+startup: application
+boot: auto
+# The host's Docker socket, for the socket proxy alone. Needs Protection mode
+# off; DOCS.md says what that grants. Without it the dashboard runs alone.
+docker_api: true
+ingress: true
+ingress_port: 8080
+panel_icon: mdi:cash-multiple
+panel_title: CashPilotClub
+# Closed by default: set a host port only to let workers on other machines
+# reach this dashboard. The sidebar does not need it.
+ports:
+  8080/tcp: null
+ports_description:
+  8080/tcp: Dashboard for workers on other machines (not needed for the sidebar)
+tmpfs: true
+watchdog: http://[HOST]:[PORT:8080]/api/health
+# The database runs in WAL mode: a backup stops the add-on for a few seconds.
+backup: cold
+backup_exclude:
+  - ui/ipgeo.sqlite*
+  - ui/.tls_*
+  - ui/.fleet_tls.lock
+timeout: 30
+options:
+  isolation: auto
+schema:
+  isolation: list(auto|on|off)

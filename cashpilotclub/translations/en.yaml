@@ -1,0 +1,8 @@
+configuration:
+  isolation:
+    name: LAN isolation
+    description: >-
+      auto fences new installs' earners off your home network, Home Assistant and
+      the host; on always fences them; off leaves them on Docker's default bridge.
+network:
+  8080/tcp: Dashboard for workers on other machines (not needed for the sidebar)

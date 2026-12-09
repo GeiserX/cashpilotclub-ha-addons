@@ -1,0 +1,130 @@
+# CashPilotClub
+
+## What it runs
+
+This add-on runs three CashPilotClub processes in one container. Each runs as its own user:
+
+- the dashboard (user 1000), which you open from the sidebar;
+- the worker (user 1001), which starts and stops earners;
+- sockguard (user 65532), a socket proxy that filters what the worker asks Docker to do.
+
+Earners do not run inside the add-on. The worker starts each earner as a separate container on the host's
+Docker, next to Home Assistant's own containers.
+
+## Install
+
+1. In Home Assistant, go to **Settings > Add-ons > Add-on store**.
+2. Open the menu at the top right, select **Repositories**, and add
+   `https://github.com/GeiserX/cashpilotclub-ha-addons`.
+3. Find **CashPilotClub** in the store and select **Install**. Home Assistant builds the add-on on this
+   machine. The first build takes a few minutes.
+4. Start the add-on.
+
+Protection mode is on after install. With Protection mode on, the add-on runs the dashboard alone. You can
+use the dashboard and pair workers from other machines. To run earners on this machine, read the next
+section first.
+
+## Protection mode
+
+To start earners on this machine, the add-on needs Docker access. Home Assistant gives it only when you turn
+**Protection mode** off on the add-on's **Info** tab. After you change the toggle, restart the add-on.
+Home Assistant does not restart it for you.
+
+What turning Protection mode off grants:
+
+- The add-on's container gets the host's full Docker API socket. Docker access is root access to the host.
+- Whoever controls the add-on's root launcher or the socket proxy controls the host, Home Assistant
+  included.
+- Supervisor also runs every add-on with seccomp unconfined, so Docker's system call filter does not apply
+  to the add-on.
+
+What the add-on does to contain it:
+
+- Only the proxy's user can open the Docker socket. At start, the launcher checks the socket's owner, group
+  and mode. If the worker or the dashboard could open the socket directly, the launcher does not use it.
+  The dashboard then runs alone, and the log says why. The add-on never changes the socket.
+- The worker and the dashboard run as other users. They have no capabilities, run with no_new_privs and
+  load a seccomp filter, so they cannot become root again.
+- The worker reaches Docker only through the proxy. The proxy refuses privileged containers and folders
+  from the host. It also refuses every container the worker did not create. This includes Home Assistant's
+  own containers and this add-on's container.
+
+Because the add-on asks for Docker access, Supervisor rates its security 1, the lowest rating. While
+Protection mode is off, the add-on page shows a "Protection mode disabled" warning.
+
+## First run
+
+1. Open **CashPilotClub** from the sidebar.
+2. The dashboard asks for a one-time setup token. The token is in the add-on's **Log** tab.
+3. Create your CashPilotClub account.
+
+You log in twice: first to Home Assistant, then to CashPilotClub. CashPilotClub keeps its own accounts.
+
+## Options
+
+**LAN isolation** (`isolation`) sets CashPilotClub's `CASHPILOT_ISOLATION`:
+
+- `auto` (default): new installs fence their earners off your home network, Home Assistant and the host.
+- `on`: always fence earners.
+- `off`: earners use Docker's default bridge, with no fence.
+
+## Network
+
+Port 8080 is closed by default. The sidebar uses Home Assistant's ingress, which needs no port. Open port
+8080 on the **Configuration** tab only when workers on other machines must reach this dashboard.
+
+## LAN isolation on Home Assistant OS
+
+What holds:
+
+- Earners run on their own Docker network. The fence drops their traffic to private address ranges, so they
+  cannot reach your home network, Home Assistant, Supervisor or other add-ons.
+- Earners run with no capabilities and with no-new-privileges, from images pinned by digest, as in the
+  Docker Compose install.
+- The worker never holds the raw Docker socket.
+
+What does not hold, or is weaker than in the Docker Compose install:
+
+- After a reboot, earners start before the add-on. Until the worker puts the fence back, an earner can reach
+  services on the host itself, such as Home Assistant on port 8123. It cannot keep a connection to the
+  internet or to other machines in that time.
+- The proxy shares the add-on's network namespace. In the Docker Compose install it has no network. It
+  listens only on a Unix socket.
+- The worker and the raw socket share one container. Users keep them apart, not a mount namespace. A kernel
+  bug in a system call the filter allows could let the worker reach the socket.
+- gVisor and Secure VM are not available on Home Assistant OS. The dashboard shows them as unavailable.
+- Earners that need a folder from the host, such as Storj, cannot run here. The proxy allows no bind
+  mounts.
+
+## "Unsupported software detected"
+
+Home Assistant marks the system as unsupported while a container that Supervisor does not manage is
+running. Every earner is such a container. So while earners run, Home Assistant shows "Unsupported software
+detected". This does not stop updates or backups. The notice goes away at Supervisor's next check after you
+remove the earners.
+
+`ha supervisor repair` removes stopped earner containers and images no container uses. Named volumes stay.
+
+## Backups
+
+Home Assistant backups include the add-on's `/data` folder: the dashboard's database and keys. A backup
+stops the add-on for a few seconds (a cold backup), so the database is consistent.
+
+Backups do not include the earners' Docker volumes. Use CashPilotClub's encrypted state export for those.
+
+## Updates
+
+Supervisor updates the add-on. The dashboard's own update button is off (`CASHPILOT_UPGRADE_MODE=announce`).
+The dashboard can tell you about a new release, but it does not update itself.
+
+## Uninstall
+
+Remove every service on the dashboard first. Uninstalling the add-on removes only its own container.
+Earner containers keep running, and Home Assistant keeps reporting unsupported software. The worker cannot
+tell an uninstall from an update or a reboot, so it does not remove earners when it stops.
+
+## Watchdog
+
+Turn on the **Watchdog** toggle on the add-on's **Info** tab. The launcher starts a crashed dashboard,
+worker or proxy again by itself. It stops the add-on when one of them crashes five times within 10 minutes,
+or when the worker fails its health check for five minutes. Only the Watchdog then starts the add-on again.

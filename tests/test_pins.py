@@ -69,3 +69,18 @@ def test_the_ingress_proxy_is_the_only_trusted_prefix_source():
 def test_options_match_their_schema():
     assert FULL["options"] == {"isolation": "auto"}
     assert FULL["schema"] == {"isolation": "list(auto|on|off)"}
+
+
+@pytest.mark.parametrize("folder", ["cashpilotclub", "cashpilotclub_dashboard"])
+def test_each_add_on_has_its_documentation(folder):
+    for name in ("DOCS.md", "README.md", "CHANGELOG.md"):
+        assert (ROOT / folder / name).read_text().strip(), name
+
+
+def test_the_full_add_on_explains_protection_mode():
+    assert "Protection mode" in (ROOT / "cashpilotclub" / "DOCS.md").read_text()
+
+
+@pytest.mark.parametrize(("folder", "config"), [("cashpilotclub", FULL), ("cashpilotclub_dashboard", DASHBOARD)])
+def test_the_changelog_names_the_version(folder, config):
+    assert f"## {config['version']}\n" in (ROOT / folder / "CHANGELOG.md").read_text()

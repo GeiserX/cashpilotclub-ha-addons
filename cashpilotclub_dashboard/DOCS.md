@@ -1,0 +1,39 @@
+# CashPilotClub Dashboard
+
+## What it runs
+
+This add-on runs CashPilotClub's dashboard alone. It does not ask for Docker access, so it runs no earners
+on this machine. Protection mode stays on, and Supervisor does not lower its security rating for Docker
+access.
+
+Earners run on other machines, each with a CashPilotClub worker that pairs with this dashboard. To run
+earners on this machine too, use the **CashPilotClub** add-on from the same repository instead.
+
+## Install
+
+1. In Home Assistant, go to **Settings > Add-ons > Add-on store**.
+2. Open the menu at the top right, select **Repositories**, and add
+   `https://github.com/GeiserX/cashpilotclub-ha-addons`.
+3. Find **CashPilotClub Dashboard** in the store, select **Install**, then start it.
+
+## First run
+
+1. Open **CashPilotClub** from the sidebar.
+2. The dashboard asks for a one-time setup token. The token is in the add-on's **Log** tab.
+3. Create your CashPilotClub account.
+
+You log in twice: first to Home Assistant, then to CashPilotClub. CashPilotClub keeps its own accounts.
+
+## Pair workers on other machines
+
+Workers on other machines cannot use Home Assistant's ingress. Open port 8080 on the add-on's
+**Configuration** tab, then pair each worker with this machine's address and that port. The dashboard's
+Fleet page shows the steps. The sidebar does not need the port.
+
+## Backups
+
+Home Assistant backups include the add-on's `/data` folder: the dashboard's database and keys. A backup
+stops the add-on for a few seconds (a cold backup), so the database is consistent.
+
+Backups do not include the earners' Docker volumes on the worker machines. Use CashPilotClub's encrypted
+state export for those.

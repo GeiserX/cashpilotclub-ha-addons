@@ -17,9 +17,21 @@ dashboard  1000:1000    -                                      neither socket
 Each child empties its capability bounding set, sets no_new_privs and loads
 the seccomp filter in ``seccomp.py`` before ``exec``, so none can get root back.
 
-The launcher exits (and Supervisor's watchdog restarts the add-on) when a child
-exits, when ``sockguard verify`` fails three times in a row, or when the
-worker's health check has failed for five minutes. Standard library only.
+The launcher shares the socket only when that is safe. When Supervisor did not
+mount it (Protection mode on), or when its owner, group or mode would let the
+worker or the dashboard open it directly, the dashboard runs alone. The launcher
+never changes the host's socket.
+
+The launcher restarts a child that exits. The delay starts at 2 seconds and
+doubles up to 60; it goes back to 2 seconds once the child has run for 5
+minutes. When the socket proxy exits, the launcher stops the worker first,
+starts the proxy again, waits for its socket, and then starts the worker.
+
+The launcher exits with code 1 (so Supervisor's watchdog, when the user turned
+it on, restarts the add-on) when one child exits five times within 10 minutes,
+when the proxy does not open its socket, when ``sockguard verify`` fails three
+times in a row, or when the worker's health check has failed for five minutes.
+It exits with code 0 only on SIGTERM or SIGINT. Standard library only.
 """
 
 from __future__ import annotations
@@ -59,6 +71,8 @@ INGRESS_PROXY = "172.30.32.2"
 UI_UID = 1000
 WORKER_UID = 1001
 SOCKGUARD_UID = 65532
+#: The ids the worker and the dashboard run as; each child's gid equals its uid.
+CHILD_IDS = frozenset({UI_UID, WORKER_UID})
 
 ISOLATION = ("auto", "on", "off")
 PROTECTION_ON = (
@@ -73,6 +87,40 @@ VERIFY_FAILS = 3
 HEALTH_EVERY = 30
 HEALTH_GRACE = 300  # the worker may fail its health check this long before the add-on restarts
 STOP_TIMEOUT = 20
+VERIFY_TAIL = 10  # lines of a failed ``sockguard verify`` to log
+
+RESTART_FIRST = 2.0
+RESTART_MAX = 60.0
+RESTART_STABLE = 300.0  # a child up this long starts again from the first delay
+CRASH_LIMIT = 5
+CRASH_WINDOW = 600.0  # this many crashes of one child within this window stop the add-on
+
+
+@dataclass
+class Restarts:
+    """When to start a crashed child again, and when to give up. Pure: the caller passes the time."""
+
+    first: float = RESTART_FIRST
+    most: float = RESTART_MAX
+    stable: float = RESTART_STABLE
+    limit: int = CRASH_LIMIT
+    window: float = CRASH_WINDOW
+    delay: float = 0.0
+    up_since: float = 0.0
+    crashes: list[float] = field(default_factory=list)
+
+    def started(self, now: float) -> None:
+        self.up_since = now
+
+    def crashed(self, now: float) -> float | None:
+        """Record a crash. Return the seconds to wait before the next start, or None to give up."""
+        if now - self.up_since >= self.stable:
+            self.delay = 0.0
+        self.crashes = [t for t in self.crashes if now - t < self.window] + [now]
+        if len(self.crashes) >= self.limit:
+            return None
+        self.delay = self.first if not self.delay else min(self.delay * 2, self.most)
+        return self.delay
 
 
 @dataclass
@@ -84,6 +132,9 @@ class Child:
     env: dict[str, str]
     cwd: str = "/app"
     proc: subprocess.Popen | None = field(default=None, repr=False)
+    restarts: Restarts = field(default_factory=Restarts, repr=False)
+    #: When to start the child again after it exited; None while it runs.
+    due: float | None = field(default=None, repr=False)
 
 
 def options(path: Path = OPTIONS) -> dict:
@@ -114,15 +165,33 @@ def fleet_key(path: Path = FLEET_KEY) -> str:
     return key
 
 
-def docker_socket_gid(path: Path = RAW_SOCKET) -> int | None:
-    """The group of the host's Docker socket, or None when Supervisor did not mount it."""
+def docker_socket(path: Path = RAW_SOCKET) -> os.stat_result | None:
+    """The stat of the host's Docker socket, or None when Supervisor did not mount it."""
     try:
         st = path.stat()
     except FileNotFoundError:
         return None
     if not stat.S_ISSOCK(st.st_mode):
         return None
-    return st.st_gid
+    return st
+
+
+def unsafe_socket(st: os.stat_result) -> str | None:
+    """Why the socket must not be shared with the proxy, or None when it is safe.
+
+    Only the proxy may open the socket. A socket in group 0, in a group the
+    worker or the dashboard runs as, owned by one of the children's users, or
+    open to every user would let another child (or root's group) past the proxy.
+    """
+    if st.st_gid == 0:
+        return "it belongs to group 0, and the proxy must not get root's group"
+    if st.st_gid in CHILD_IDS:
+        return f"its group {st.st_gid} is the worker's or the dashboard's own group"
+    if st.st_uid in CHILD_IDS | {SOCKGUARD_UID}:
+        return f"its owner {st.st_uid} is a user this add-on runs a process as"
+    if st.st_mode & 0o007:
+        return f"its mode {stat.S_IMODE(st.st_mode):04o} lets every user open it"
+    return None
 
 
 def prepare_dir(path: Path, uid: int, gid: int, mode: int) -> None:
@@ -292,9 +361,21 @@ def sockguard_verify(docker_gid: int) -> bool:
         out, _ = proc.communicate(json.dumps(spec).encode(), timeout=30)
     except subprocess.TimeoutExpired:
         proc.kill()
-        proc.wait()
+        out, _ = proc.communicate()  # what it wrote before the timeout
+        _log_tail("sockguard verify did not finish in 30 seconds", out)
         return False
-    return proc.returncode == 0
+    if proc.returncode != 0:
+        _log_tail(f"sockguard verify exited with {proc.returncode}", out)
+        return False
+    return True
+
+
+def _log_tail(reason: str, out: bytes | None) -> None:
+    lines = (out or b"").decode(errors="replace").splitlines()[-VERIFY_TAIL:]
+    if lines:
+        log.warning("%s. Its last lines:\n%s", reason, "\n".join(lines))
+    else:
+        log.warning("%s with no output", reason)
 
 
 def _spawn_spec(child: Child):
@@ -330,7 +411,11 @@ def wait_for_socket(path: Path, proc: subprocess.Popen, timeout: float = 30) -> 
 
 
 class Stop(Exception):
-    pass
+    """SIGTERM or SIGINT: a clean stop."""
+
+
+class StartupError(Exception):
+    """The add-on could not start. Supervisor must see a failure."""
 
 
 def _on_signal(signum, _frame):
@@ -352,20 +437,52 @@ def stop_all(kids: list[Child]) -> None:
                 child.proc.wait()
 
 
-def watch(kids: list[Child], docker_gid: int | None) -> str:
-    """Block until a reason to stop; return it."""
+def _restart(child: Child, now: float) -> None:
+    child.due = None
+    start(child)
+    child.restarts.started(now)
+
+
+def watch(kids: list[Child], docker_gid: int | None, clock=time.monotonic, sleep=time.sleep) -> str:
+    """Start again each child that exits. Block until a reason to stop the add-on, and return it."""
     by_name = {c.name: c for c in kids}
-    started = time.monotonic()
-    last_verify = last_health = started
-    last_healthy = started
+    proxy, worker = by_name.get("sockguard"), by_name.get("worker")
+    now = clock()
+    for child in kids:
+        child.restarts.started(now)
+    last_verify = last_health = last_healthy = now
     verify_fails = 0
     while True:
+        now = clock()
         for child in kids:
+            if child.due is not None:
+                if now < child.due:
+                    continue
+                if child is worker and proxy is not None and proxy.due is not None:
+                    continue  # the worker waits for its proxy
+                if child is proxy:
+                    PROXY_SOCKET.unlink(missing_ok=True)  # so the wait sees the new socket, not the old file
+                _restart(child, now)
+                if child is proxy and not wait_for_socket(PROXY_SOCKET, child.proc):
+                    return "the socket proxy did not open its socket after a restart"
+                if child is worker:
+                    last_health = last_healthy = now
+                continue
             code = child.proc.poll()
-            if code is not None:
-                return f"{child.name} exited with {code}"
-        now = time.monotonic()
-        if docker_gid is not None and now - last_verify >= VERIFY_EVERY:
+            if code is None:
+                continue
+            delay = child.restarts.crashed(now)
+            if delay is None:
+                return (
+                    f"{child.name} exited {CRASH_LIMIT} times within {CRASH_WINDOW / 60:.0f} minutes (last code {code})"
+                )
+            log.error("%s exited with %d; starting it again in %.0f seconds", child.name, code, delay)
+            child.due = now + delay
+            if child is proxy and worker is not None and worker.due is None:
+                log.warning("stopping the worker until the socket proxy is back")
+                stop_all([worker])
+                worker.due = now
+        if proxy is not None and proxy.due is None and now - last_verify >= VERIFY_EVERY:
             last_verify = now
             if sockguard_verify(docker_gid):
                 verify_fails = 0
@@ -374,13 +491,13 @@ def watch(kids: list[Child], docker_gid: int | None) -> str:
                 log.warning("sockguard verify failed (%d/%d)", verify_fails, VERIFY_FAILS)
                 if verify_fails >= VERIFY_FAILS:
                     return "the socket proxy failed its self-check three times"
-        if "worker" in by_name and now - last_health >= HEALTH_EVERY:
+        if worker is not None and worker.due is None and now - last_health >= HEALTH_EVERY:
             last_health = now
             if worker_healthy():
                 last_healthy = now
             elif now - last_healthy >= HEALTH_GRACE:
                 return f"the worker has failed its health check for {HEALTH_GRACE // 60} minutes"
-        time.sleep(1)
+        sleep(1)
 
 
 def main() -> int:
@@ -390,12 +507,18 @@ def main() -> int:
         return 1
     opts = options()
     key = fleet_key()
-    docker_gid = docker_socket_gid()
-    if docker_gid is None:
+    st = docker_socket()
+    docker_gid = None
+    if st is None:
         log.warning(PROTECTION_ON)
-    elif docker_gid == 0:
-        log.error("the Docker socket belongs to group 0; refusing to give the proxy root's group")
-        return 1
+    elif why := unsafe_socket(st):
+        log.error(
+            "The Docker socket is not safe to share: %s. The dashboard runs alone, and the add-on did not "
+            "change the socket. Workers on other machines can still pair with this dashboard.",
+            why,
+        )
+    else:
+        docker_gid = st.st_gid
     prepare(proxied=docker_gid is not None)
     kids = children(opts, key, docker_gid, socket.gethostname())
     signal.signal(signal.SIGTERM, _on_signal)
@@ -404,9 +527,12 @@ def main() -> int:
         for child in kids:
             start(child)
             if child.name == "sockguard" and not wait_for_socket(PROXY_SOCKET, child.proc):
-                raise Stop("the socket proxy did not open its socket")
+                raise StartupError("the socket proxy did not open its socket")
         reason = watch(kids, docker_gid)
         log.error("stopping: %s", reason)
+        code = 1
+    except StartupError as why:
+        log.error("stopping: %s", why)
         code = 1
     except Stop as why:
         log.info("stopping: %s", why)

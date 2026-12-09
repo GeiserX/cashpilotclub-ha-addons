@@ -1,0 +1,9 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  # The add-ons' Dockerfile pins CashPilotClub's and sockguard's images by
+  # version and digest; a CashPilotClub bump changes three lines together, so
+  # it is done by hand, not by Dependabot.

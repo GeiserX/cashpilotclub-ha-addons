@@ -75,7 +75,7 @@ Port 8080 is closed by default. The sidebar uses Home Assistant's ingress, which
 
 ## LAN isolation on Home Assistant OS
 
-What holds:
+What holds, with the `isolation` option on `auto` or `on` (with `off` there is no fence):
 
 - Earners run on their own Docker network. The fence drops their traffic to private address ranges, so they
   cannot reach your home network, Home Assistant, Supervisor or other add-ons.
@@ -126,5 +126,11 @@ tell an uninstall from an update or a reboot, so it does not remove earners when
 ## Watchdog
 
 Turn on the **Watchdog** toggle on the add-on's **Info** tab. The launcher starts a crashed dashboard,
-worker or proxy again by itself. It stops the add-on when one of them crashes five times within 10 minutes,
-or when the worker fails its health check for five minutes. Only the Watchdog then starts the add-on again.
+worker or proxy again by itself. It stops the add-on when:
+
+- one of them crashes five times within 10 minutes;
+- the proxy does not open its socket after a start;
+- the proxy fails its self-check (`sockguard verify`) three times in a row;
+- the worker fails its health check for five minutes.
+
+Only the Watchdog then starts the add-on again. The add-on's **Log** tab says which of these happened.

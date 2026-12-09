@@ -36,9 +36,13 @@ RUN adduser -D -H -h /data/worker -u 1001 cashpilot-worker \
 
 ENV CASHPILOT_VERSION=${CASHPILOT_VERSION}
 
-# The worker image's own check asks port 8081 as one container; Supervisor's
-# watchdog and the launcher watch this one.
-HEALTHCHECK NONE
+# Supervisor keeps an add-on whose image has a healthcheck in "startup" until
+# the check passes (and treats HEALTHCHECK NONE as one that never does). This
+# asks the dashboard, which runs in both modes; the worker image's own check
+# asked port 8081, which is closed while Protection mode is on.
+# http.client, not urllib: urllib would honour a proxy setting for loopback.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+    CMD ["python", "-c", "import sys,http.client\ntry:\n    c = http.client.HTTPConnection('127.0.0.1', 8080, timeout=3)\n    c.request('GET', '/api/health')\n    sys.exit(0 if c.getresponse().status == 200 else 1)\nexcept Exception:\n    sys.exit(1)"]
 
 LABEL org.opencontainers.image.title="CashPilotClub" \
       org.opencontainers.image.description="CashPilotClub's dashboard, worker and socket proxy as a Home Assistant add-on" \

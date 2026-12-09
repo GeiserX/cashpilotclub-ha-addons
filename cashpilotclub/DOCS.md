@@ -86,8 +86,9 @@ What holds, with the `isolation` option on `auto` or `on` (with `off` there is n
 What does not hold, or is weaker than in the Docker Compose install:
 
 - After a reboot, earners start before the add-on. Until the worker puts the fence back, an earner can reach
-  services on the host itself, such as Home Assistant on port 8123. It cannot keep a connection to the
-  internet or to other machines in that time.
+  services on the host itself, such as Home Assistant on port 8123 and other add-ons' open ports. On a test
+  machine this took 20 to 30 seconds after Docker started. In that time the earner reached neither the
+  internet nor other machines on the network.
 - The proxy shares the add-on's network namespace. In the Docker Compose install it has no network. It
   listens only on a Unix socket.
 - The worker and the raw socket share one container. Users keep them apart, not a mount namespace. A kernel

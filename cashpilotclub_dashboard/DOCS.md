@@ -46,6 +46,15 @@ before it drops root, so a restored database stays writable.
 
 The dashboard runs as its own user, not as root, and has no Docker access.
 
-Home Assistant gives every add-on a token for the Supervisor API. This add-on asks for no API access, so
-the token reaches only what every add-on may do to itself, such as read its own settings or restart
-itself. CashPilotClub does not use the token.
+Home Assistant gives every add-on a token for the Supervisor API, and CashPilotClub does not use it. This
+add-on asks for no API access, so the token cannot reach Home Assistant itself or any other add-on. It can
+still do what every add-on may do:
+
+- manage this add-on: read and change its settings (its host port too), read its logs, restart, stop or
+  uninstall it;
+- read general facts about the system: host name, machine ID and the versions of Home Assistant, its OS
+  and Supervisor;
+- list the services that add-ons offer.
+
+So code that took over the dashboard could open its port 8080 on your network. That is no more than the
+add-on's **Configuration** tab allows.

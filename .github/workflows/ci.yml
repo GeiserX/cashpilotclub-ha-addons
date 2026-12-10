@@ -133,6 +133,38 @@ jobs:
             echo "::error::the worker or the socket proxy runs without Docker access"
             exit 1
           fi
+      # The mode the add-on exists for, as with Protection mode off: the runner's
+      # socket (root:docker 0660) at the path Supervisor mounts it. Isolation is
+      # off so the worker does not fence the runner's own network.
+      - name: Start it with Docker access
+        if: matrix.platform == 'linux/amd64'
+        run: |
+          set -euo pipefail
+          docker volume create addon-docker-data >/dev/null
+          docker run --rm --entrypoint sh -v addon-docker-data:/data cashpilotclub-addon:ci -c 'echo "{\"isolation\": \"off\"}" > /data/options.json'
+          docker run -d --name addon-docker --platform "${{ matrix.platform }}" --init \
+            -v addon-docker-data:/data -v /var/run/docker.sock:/run/docker.sock:ro cashpilotclub-addon:ci
+          ok=
+          for _ in $(seq 1 60); do
+            [ "$(docker inspect addon-docker --format '{{.State.Running}}')" = true ] || break
+            if [ "$(docker inspect addon-docker --format '{{.State.Health.Status}}')" = healthy ] \
+              && docker exec addon-docker python -c "import http.client as h; c = h.HTTPConnection('127.0.0.1', 8081, timeout=3); c.request('GET', '/api/health'); raise SystemExit(c.getresponse().status != 200)"; then
+              ok=1; break
+            fi
+            sleep 5
+          done
+          docker logs addon-docker 2>&1 | tail -40
+          [ -n "$ok" ] || { echo "::error::the dashboard and the worker did not both come up healthy"; exit 1; }
+          if docker logs addon-docker 2>&1 | grep -E "Protection mode is on|not safe to share"; then
+            echo "::error::the launcher did not use the Docker socket"
+            exit 1
+          fi
+          uid_of() { docker exec addon-docker sh -c "awk '/^Uid:/ {print \$2}' /proc/\$(pgrep -f '$1' | head -n1)/status"; }
+          [ "$(uid_of '[s]ockguard serve')" = 65532 ]
+          [ "$(uid_of '[a]pp.worker_api')" = 1001 ]
+          [ "$(uid_of '[a]pp.main:app')" = 1000 ]
       - name: Clean up
         if: always()
-        run: docker rm -f addon || true
+        run: |
+          docker rm -f addon addon-docker || true
+          docker volume rm -f addon-docker-data || true

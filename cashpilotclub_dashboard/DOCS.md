@@ -18,7 +18,8 @@ earners on this machine too, use the **CashPilotClub** add-on from the same repo
 
 ## First run
 
-1. Open **CashPilotClub** from the sidebar.
+1. On the add-on's **Info** tab, select **Open Web UI**. To get a **CashPilotClub** entry in the
+   sidebar, turn on **Show in sidebar** on the same tab.
 2. The dashboard asks for a one-time setup token. The token is in the add-on's **Log** tab.
 3. Create your CashPilotClub account.
 
@@ -28,7 +29,7 @@ You log in twice: first to Home Assistant, then to CashPilotClub. CashPilotClub 
 
 Workers on other machines cannot use Home Assistant's ingress. Open port 8080 on the add-on's
 **Configuration** tab, then pair each worker with this machine's address and that port. The dashboard's
-Fleet page shows the steps. The sidebar does not need the port.
+Fleet page shows the steps. **Open Web UI** and the sidebar do not need the port.
 
 ## Backups
 

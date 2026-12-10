@@ -8,6 +8,12 @@ which is the dashboard's user in this add-on). It also writes the release's
 own fingerprint of the policy, which the worker compares to know its proxy
 runs the policy it was built for.
 
+It also narrows the devices a created container may ask for to /dev/net/tun
+(Mysterium). The release also allows USB serial ports (for a GNSS receiver)
+and GPU render nodes. On a Home Assistant machine /dev/ttyUSB0 or /dev/ttyACM0
+is usually the Zigbee or Z-Wave radio, so a worker that was taken over must not
+be able to hand it to a container.
+
 Nothing generated from the release is kept in this repository: the policy is
 made on the device, from the image pinned by digest in the Dockerfile.
 """
@@ -19,6 +25,8 @@ import sys
 from pathlib import Path
 
 GID_LINE = re.compile(r"^(  socket_gid: )1000$", re.M)
+DEVICES_LINE = re.compile(r"^(    allowed_devices: )\[[^\]\n]*\]$", re.M)
+DEVICES = "/dev/net/tun"
 UPSTREAM_LINE = re.compile(r"^upstream:\n  socket: /var/run/docker\.sock$", re.M)
 WORKER_GID = 1001
 
@@ -31,6 +39,9 @@ def render(policy: str) -> str:
         raise SystemExit("the release's policy no longer reads the Docker socket at /var/run/docker.sock")
     if "allowed_bind_mounts: []" not in policy:
         raise SystemExit("the release's policy allows bind mounts by default; review it")
+    if len(DEVICES_LINE.findall(policy)) != 1:
+        raise SystemExit("the release's policy no longer has exactly one `allowed_devices: [...]` line; review it")
+    policy = DEVICES_LINE.sub(rf"\g<1>[{DEVICES}]", policy)
     return GID_LINE.sub(rf"\g<1>{WORKER_GID}", policy)
 
 

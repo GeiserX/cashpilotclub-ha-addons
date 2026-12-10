@@ -200,12 +200,27 @@ def prepare_dir(path: Path, uid: int, gid: int, mode: int) -> None:
     os.chmod(path, mode)
 
 
+def own_tree(path: Path, uid: int, gid: int) -> None:
+    """Give everything under ``path`` to one user.
+
+    Supervisor restores a backup with copytree, as root, and never chowns, so
+    every restored file belongs to root and the child could not open its own
+    database or keys. lchown and no followlinks: a link a child planted is
+    re-owned itself and never redirects the chown to its target.
+    """
+    for root, dirs, files in os.walk(path, followlinks=False):
+        for name in dirs + files:
+            os.lchown(os.path.join(root, name), uid, gid)
+
+
 def prepare(proxied: bool) -> None:
     """Make each user's folders, owned by it alone."""
     prepare_dir(DATA / "ui", UI_UID, UI_UID, 0o700)
+    own_tree(DATA / "ui", UI_UID, UI_UID)
     prepare_dir(Path("/tmp/ui"), UI_UID, UI_UID, 0o700)
     if proxied:
         prepare_dir(DATA / "worker", WORKER_UID, WORKER_UID, 0o700)
+        own_tree(DATA / "worker", WORKER_UID, WORKER_UID)
         prepare_dir(Path("/tmp/worker"), WORKER_UID, WORKER_UID, 0o700)
         prepare_dir(Path("/tmp/sockguard"), SOCKGUARD_UID, SOCKGUARD_UID, 0o700)
         # The proxy creates its socket here; the worker's group may enter and use it.

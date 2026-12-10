@@ -125,9 +125,12 @@ jobs:
             [ "$(docker inspect addon --format '{{.State.Running}}')" = true ] || break
             sleep 5
           done
-          docker logs addon 2>&1 | tail -40
+          # Read the log once: `docker logs | grep -q` fails under pipefail when
+          # grep stops reading early and docker logs gets SIGPIPE (exit 141).
+          logs="$(docker logs addon 2>&1)"
+          tail -40 <<<"$logs"
           [ "$(docker inspect addon --format '{{.State.Health.Status}}')" = healthy ]
-          docker logs addon 2>&1 | grep -q "Protection mode is on"
+          grep -q "Protection mode is on" <<<"$logs"
           docker exec addon sh -c 'for p in $(pgrep -f "[a]pp.main:app"); do grep -E "^(Uid|CapEff|NoNewPrivs|Seccomp):" /proc/$p/status; done'
           if docker exec addon pgrep -f "sockguard serve|app.worker_api" >/dev/null; then
             echo "::error::the worker or the socket proxy runs without Docker access"
@@ -153,9 +156,10 @@ jobs:
             fi
             sleep 5
           done
-          docker logs addon-docker 2>&1 | tail -40
+          logs="$(docker logs addon-docker 2>&1)"
+          tail -40 <<<"$logs"
           [ -n "$ok" ] || { echo "::error::the dashboard and the worker did not both come up healthy"; exit 1; }
-          if docker logs addon-docker 2>&1 | grep -E "Protection mode is on|not safe to share"; then
+          if grep -E "Protection mode is on|not safe to share" <<<"$logs"; then
             echo "::error::the launcher did not use the Docker socket"
             exit 1
           fi

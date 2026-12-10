@@ -32,6 +32,15 @@ def test_one_cashpilotclub_release():
     assert DASHBOARD["version"] == version
 
 
+def test_the_release_serves_ingress_and_survives_a_restore():
+    """3.6.0 cannot run these add-ons as their docs say: it has no ingress prefix
+    (GeiserX/CashPilot#1214), its worker cannot find the LAN fence's image behind
+    the proxy (#1215), and its entrypoint leaves restored files to root (#1262).
+    Pin the first release that has all three."""
+    version = tuple(int(part) for part in arg("CASHPILOT_VERSION").split("."))
+    assert version > (3, 6, 0), "pin a CashPilot release with GeiserX/CashPilot#1214, #1215 and #1262"
+
+
 def test_no_floating_tag_anywhere():
     for path in ROOT.rglob("*"):
         if path.is_file() and path.suffix in ("", ".yaml", ".yml", ".md") and ".git" not in path.parts:

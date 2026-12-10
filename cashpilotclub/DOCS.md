@@ -87,6 +87,8 @@ What holds, with the `isolation` option on `auto` or `on` (with `off` there is n
   or Z-Wave radio usually sits, and GPUs stay out of reach, so earners that need a GNSS receiver or a GPU
   cannot run here.
 - The worker never holds the raw Docker socket.
+- The worker and the dashboard never get Home Assistant's Supervisor token: the add-on starts each with a
+  short list of settings, and the token is not on it.
 
 What does not hold, or is weaker than in the Docker Compose install:
 

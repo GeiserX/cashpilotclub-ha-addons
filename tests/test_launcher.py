@@ -144,6 +144,13 @@ class TestChildren:
         assert "CASHPILOT_TRUSTED_PROXY" not in env
         assert "DOCKER_HOST" not in env
 
+    def test_no_child_gets_the_supervisor_token(self, etc, monkeypatch):
+        """Supervisor puts its token in the add-on's environment; no child needs it."""
+        monkeypatch.setenv("SUPERVISOR_TOKEN", "secret-token")
+        monkeypatch.setenv("HASSIO_TOKEN", "secret-token")
+        for kid in launcher.children({"isolation": "on"}, "k", 991, "h"):
+            assert "secret-token" not in json.dumps(kid.env), kid.name
+
     def test_every_child_has_its_own_tmp(self, etc):
         for kid in launcher.children({"isolation": "auto"}, "k", 991, "h"):
             assert kid.env["TMPDIR"] == f"/tmp/{kid.name}"

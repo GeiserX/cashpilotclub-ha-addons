@@ -164,6 +164,7 @@ upstream:
   socket: /var/run/docker.sock
 request_body:
   container_create:
+    allowed_devices: [/dev/net/tun, /dev/dri/renderD128, /dev/kfd, /dev/ttyUSB0, /dev/ttyACM0]
     allowed_bind_mounts: []
 """
 
@@ -173,7 +174,16 @@ class TestRenderPolicy:
         out = render_policy.render(POLICY)
         assert "  socket_gid: 1001\n" in out
         assert "socket_gid: 1000" not in out
-        assert out.replace("1001", "1000") == POLICY
+        assert out.replace("1001", "1000") == POLICY.replace(
+            "[/dev/net/tun, /dev/dri/renderD128, /dev/kfd, /dev/ttyUSB0, /dev/ttyACM0]", "[/dev/net/tun]"
+        )
+
+    def test_keeps_the_radios_and_gpus_away(self):
+        """/dev/ttyUSB0 or /dev/ttyACM0 is usually the Zigbee or Z-Wave radio on a Home Assistant machine."""
+        out = render_policy.render(POLICY)
+        assert "    allowed_devices: [/dev/net/tun]\n" in out
+        for device in ("ttyUSB", "ttyACM", "renderD", "kfd"):
+            assert device not in out
 
     @pytest.mark.parametrize(
         "change",
@@ -181,6 +191,7 @@ class TestRenderPolicy:
             ("  socket_gid: 1000\n", ""),
             ("  socket: /var/run/docker.sock", "  socket: /srv/docker.sock"),
             ("allowed_bind_mounts: []", "allowed_bind_mounts: [/]"),
+            ("    allowed_devices: [", "    allowed_devices:\n      ["),
         ],
     )
     def test_refuses_a_policy_it_does_not_know(self, change):
@@ -415,3 +426,32 @@ class TestVerify:
         with caplog.at_level(logging.WARNING, "cashpilotclub"):
             assert launcher.sockguard_verify(991) is True
         assert not caplog.records
+
+
+class TestOwnTree:
+    def test_a_restored_tree_goes_back_to_its_user(self, tmp_path, monkeypatch):
+        """Supervisor restores /data as root and never chowns: every entry under a
+        child's folder is handed back, and a planted link is re-owned, not followed."""
+        outside = tmp_path / "outside"
+        (outside / "deep").mkdir(parents=True)
+        tree = tmp_path / "ui"
+        (tree / "sub").mkdir(parents=True)
+        (tree / "cashpilot.db").write_text("x")
+        (tree / "sub" / ".fernet_key").write_text("k")
+        (tree / "link").symlink_to(outside)
+        calls = []
+        monkeypatch.setattr(launcher.os, "lchown", lambda path, uid, gid: calls.append((path, uid, gid)))
+        launcher.own_tree(tree, 1000, 1000)
+        owned = {os.path.relpath(path, tree) for path, _, _ in calls}
+        assert owned == {"sub", "cashpilot.db", os.path.join("sub", ".fernet_key"), "link"}
+        assert {(uid, gid) for _, uid, gid in calls} == {(1000, 1000)}
+
+    def test_prepare_re_owns_both_trees(self, tmp_path, monkeypatch):
+        seen = []
+        monkeypatch.setattr(launcher, "DATA", tmp_path)
+        monkeypatch.setattr(launcher, "prepare_dir", lambda *a: None)
+        monkeypatch.setattr(launcher, "own_tree", lambda path, uid, gid: seen.append((path, uid)))
+        monkeypatch.setattr(launcher, "PROXY_SOCKET", tmp_path / "missing.sock")
+        launcher.prepare(proxied=True)
+        assert (tmp_path / "ui", launcher.UI_UID) in seen
+        assert (tmp_path / "worker", launcher.WORKER_UID) in seen

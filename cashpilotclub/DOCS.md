@@ -4,7 +4,7 @@
 
 This add-on runs three CashPilotClub processes in one container. Each runs as its own user:
 
-- the dashboard (user 1000), which you open from the sidebar;
+- the dashboard (user 1000), which you open from Home Assistant through ingress;
 - the worker (user 1001), which starts and stops earners;
 - sockguard (user 65532), a socket proxy that filters what the worker asks Docker to do.
 
@@ -54,7 +54,8 @@ Protection mode is off, the add-on page shows a "Protection mode disabled" warni
 
 ## First run
 
-1. Open **CashPilotClub** from the sidebar.
+1. On the add-on's **Info** tab, select **Open Web UI**. To get a **CashPilotClub** entry in the
+   sidebar, turn on **Show in sidebar** on the same tab.
 2. The dashboard asks for a one-time setup token. The token is in the add-on's **Log** tab.
 3. Create your CashPilotClub account.
 
@@ -70,7 +71,7 @@ You log in twice: first to Home Assistant, then to CashPilotClub. CashPilotClub 
 
 ## Network
 
-Port 8080 is closed by default. The sidebar uses Home Assistant's ingress, which needs no port. Open port
+Port 8080 is closed by default. **Open Web UI** and the sidebar use Home Assistant's ingress, which needs no port. Open port
 8080 on the **Configuration** tab only when workers on other machines must reach this dashboard.
 
 ## LAN isolation on Home Assistant OS
@@ -79,8 +80,12 @@ What holds, with the `isolation` option on `auto` or `on` (with `off` there is n
 
 - Earners run on their own Docker network. The fence drops their traffic to private address ranges, so they
   cannot reach your home network, Home Assistant, Supervisor or other add-ons.
-- Earners run with no capabilities and with no-new-privileges, from images pinned by digest, as in the
-  Docker Compose install.
+- Earners run with no-new-privileges and only the capabilities their catalog entry names (for example
+  NET_ADMIN for Mysterium, NET_RAW for Bitping), as in the Docker Compose install. Custom services get
+  none. Some catalog images are pinned by digest; most follow the image's default tag.
+- The proxy lets a container ask for one device only: `/dev/net/tun`. USB serial ports, where your Zigbee
+  or Z-Wave radio usually sits, and GPUs stay out of reach, so earners that need a GNSS receiver or a GPU
+  cannot run here.
 - The worker never holds the raw Docker socket.
 
 What does not hold, or is weaker than in the Docker Compose install:
@@ -89,6 +94,9 @@ What does not hold, or is weaker than in the Docker Compose install:
   services on the host itself, such as Home Assistant on port 8123 and other add-ons' open ports. On a test
   machine this took 20 to 30 seconds after Docker started. In that time the earner reached neither the
   internet nor other machines on the network.
+- The proxy lets the worker start a container on the host's network with NET_ADMIN, because the fence
+  helper needs that. No earner gets it: the worker allows it only to a catalog entry that declares it,
+  and none does. But a worker that was taken over could use it to change the host's firewall.
 - The proxy shares the add-on's network namespace. In the Docker Compose install it has no network. It
   listens only on a Unix socket.
 - The worker and the raw socket share one container. Users keep them apart, not a mount namespace. A kernel

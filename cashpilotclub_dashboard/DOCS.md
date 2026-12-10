@@ -38,3 +38,14 @@ stops the add-on for a few seconds (a cold backup), so the database is consisten
 
 Backups do not include the earners' Docker volumes on the worker machines. Use CashPilotClub's encrypted
 state export for those.
+
+Home Assistant restores the files as root. When the dashboard starts, it gives them back to its own user
+before it drops root, so a restored database stays writable.
+
+## Security
+
+The dashboard runs as its own user, not as root, and has no Docker access.
+
+Home Assistant gives every add-on a token for the Supervisor API. This add-on asks for no API access, so
+the token reaches only what every add-on may do to itself, such as read its own settings or restart
+itself. CashPilotClub does not use the token.

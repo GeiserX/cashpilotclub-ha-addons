@@ -165,6 +165,7 @@ upstream:
 request_body:
   container_create:
     allowed_devices: [/dev/net/tun, /dev/dri/renderD128, /dev/kfd, /dev/ttyUSB0, /dev/ttyACM0]
+    allowed_device_requests: [{driver: nvidia, allowed_capabilities: [[gpu]]}]
     allowed_bind_mounts: []
 """
 
@@ -176,13 +177,14 @@ class TestRenderPolicy:
         assert "socket_gid: 1000" not in out
         assert out.replace("1001", "1000") == POLICY.replace(
             "[/dev/net/tun, /dev/dri/renderD128, /dev/kfd, /dev/ttyUSB0, /dev/ttyACM0]", "[/dev/net/tun]"
-        )
+        ).replace("[{driver: nvidia, allowed_capabilities: [[gpu]]}]", "[]")
 
     def test_keeps_the_radios_and_gpus_away(self):
         """/dev/ttyUSB0 or /dev/ttyACM0 is usually the Zigbee or Z-Wave radio on a Home Assistant machine."""
         out = render_policy.render(POLICY)
         assert "    allowed_devices: [/dev/net/tun]\n" in out
-        for device in ("ttyUSB", "ttyACM", "renderD", "kfd"):
+        assert "    allowed_device_requests: []\n" in out
+        for device in ("ttyUSB", "ttyACM", "renderD", "kfd", "nvidia", "gpu"):
             assert device not in out
 
     @pytest.mark.parametrize(
@@ -192,6 +194,7 @@ class TestRenderPolicy:
             ("  socket: /var/run/docker.sock", "  socket: /srv/docker.sock"),
             ("allowed_bind_mounts: []", "allowed_bind_mounts: [/]"),
             ("    allowed_devices: [", "    allowed_devices:\n      ["),
+            ("    allowed_device_requests: [", "    allowed_device_requests:\n      ["),
         ],
     )
     def test_refuses_a_policy_it_does_not_know(self, change):

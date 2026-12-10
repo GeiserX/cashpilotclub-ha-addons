@@ -171,4 +171,4 @@ jobs:
         if: always()
         run: |
           docker rm -f addon addon-docker || true
-          docker volume rm -f addon-docker-data || true
+          docker volume rm -f addon-data addon-docker-data || true

@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/banner.svg" alt="CashPilotClub add-ons for Home Assistant" width="100%">
+</p>
+
 <h1 align="center">CashPilotClub add-ons for Home Assistant</h1>
 
 <p align="center">

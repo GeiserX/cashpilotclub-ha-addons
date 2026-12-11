@@ -11,6 +11,8 @@
 
 CashPilotClub add-ons for Home Assistant: run the [CashPilotClub](https://github.com/GeiserX/CashPilot) dashboard, and the earners it manages, on a Home Assistant OS machine with no separate Docker host. The dashboard opens in Home Assistant's sidebar, and the add-on keeps CashPilotClub's rule that its worker never holds the raw Docker socket.
 
+Its companion is the [cashpilot-ha](https://github.com/GeiserX/cashpilot-ha) integration (in HACS). The add-on runs the CashPilotClub server on Home Assistant OS, and the integration shows that server's earnings and service health in Home Assistant as sensors you can put on dashboards and use in automations. Install both to get the full set.
+
 ## Features
 
 - **CashPilotClub**: the dashboard, a worker and the sockguard socket proxy in one add-on. The worker deploys earners on this machine through the proxy, never the raw socket.

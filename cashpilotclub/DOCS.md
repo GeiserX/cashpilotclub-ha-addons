@@ -93,8 +93,8 @@ What holds, with the `isolation` option on `auto` or `on` (with `off` there is n
 What does not hold, or is weaker than in the Docker Compose install:
 
 - After a reboot, earners start before the add-on. Until the worker puts the fence back, an earner can reach
-  services on the host itself, such as Home Assistant on port 8123 and other add-ons' open ports. On a test
-  machine this took 20 to 30 seconds after Docker started. In that time the earner reached neither the
+  services on the host itself, such as Home Assistant's web interface (port 80 or 8123) and other add-ons'
+  open ports. On test machines this took 15 to 30 seconds after Docker started. In that time the earner reached neither the
   internet nor other machines on the network.
 - The proxy lets the worker start a container on the host's network with NET_ADMIN, because the fence
   helper needs that. No earner gets it: the worker allows it only to a catalog entry that declares it,

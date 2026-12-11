@@ -1,6 +1,6 @@
 name: CashPilotClub Dashboard
 # The version is the tag of the published dashboard image Supervisor pulls.
-version: "3.6.0"
+version: "3.7.0"
 slug: cashpilotclub_dashboard
 description: CashPilotClub's dashboard alone, for workers on other machines; no Docker access needed
 url: https://github.com/GeiserX/cashpilotclub-ha-addons/tree/main/cashpilotclub_dashboard

@@ -1,5 +1,5 @@
 # Changelog
 
-## 3.6.0
+## 3.7.0
 
 First release.

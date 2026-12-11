@@ -4,9 +4,9 @@
 # and the secret shim the worker needs), and the dashboard's files come from the
 # dashboard image of the same release, which has the same Python and packages.
 # A version bump changes all three CashPilotClub lines together; CI checks it.
-ARG CASHPILOT_VERSION=3.6.0
-ARG WORKER_IMAGE=drumsergio/cashpilot-worker:3.6.0@sha256:230b853819a52c5260f7e596ed895fc34f885ec1c0f9ea099a840cee4d965747
-ARG UI_IMAGE=drumsergio/cashpilot:3.6.0@sha256:cbc3ca2fbc0213a6d69d7ea113250274041d380165921b554284282833821e28
+ARG CASHPILOT_VERSION=3.7.0
+ARG WORKER_IMAGE=drumsergio/cashpilot-worker:3.7.0@sha256:19a4f7df51e4f6ae5acb0a9c5156a7ee0a8c6c607312d03b4d7e5318f907719d
+ARG UI_IMAGE=drumsergio/cashpilot:3.7.0@sha256:dfeaed58129aef9f7fe9df123348ba4e92ec27364d2a824d914f4a1dc5133355
 ARG SOCKGUARD_IMAGE=codeswhat/sockguard:3.0.0@sha256:5c30287664fe38b127bf244bee21fe86dc70d8f4beb7c21690627daef3b5ed7a
 
 FROM ${UI_IMAGE} AS ui

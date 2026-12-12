@@ -14,7 +14,7 @@ Home Assistant add-ons that run CashPilotClub (GeiserX/CashPilot) on Home Assist
 - The worker never gets the raw Docker socket. Only the sockguard user (65532) may open `/run/docker.sock`; the worker (1001) reaches Docker only through sockguard's socket; the dashboard (1000) reaches neither.
 - The add-on's own container must never carry `cashpilot.deployed-by=worker`: sockguard must keep it hidden from the worker.
 - Never set `CASHPILOT_TRUSTED_PROXY`. The ingress prefix is trusted only from `172.30.32.2` (`CASHPILOT_BASE_PATH_PROXIES`).
-- Images are pinned by version and digest, never `:latest`. A CashPilotClub bump changes `CASHPILOT_VERSION`, `WORKER_IMAGE`, `UI_IMAGE` and the dashboard add-on's `version` together, and the add-ons' `version` and `CHANGELOG.md`.
+- Images are pinned by version and digest, never a floating `latest` tag. A CashPilotClub bump changes `CASHPILOT_VERSION`, `WORKER_IMAGE`, `UI_IMAGE` and the dashboard add-on's `version` together, and the add-ons' `version` and `CHANGELOG.md`.
 - No file generated from CashPilotClub's GPL code is committed here: the sockguard policy is rendered at build time on the device.
 - Least privilege in `config.yaml`: no `host_network`, `privileged`, `full_access`, `host_pid`, `devices` or Supervisor API access. `tests/test_pins.py` checks it.
 - User-visible text says "CashPilotClub". Identifiers (image names, env vars, the HA domain `cashpilot`) keep their names.

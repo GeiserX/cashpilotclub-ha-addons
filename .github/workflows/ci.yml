@@ -131,7 +131,20 @@ jobs:
           tail -40 <<<"$logs"
           [ "$(docker inspect addon --format '{{.State.Health.Status}}')" = healthy ]
           grep -q "Protection mode is on" <<<"$logs"
-          docker exec addon sh -c 'for p in $(pgrep -f "[a]pp.main:app"); do grep -E "^(Uid|CapEff|NoNewPrivs|Seccomp):" /proc/$p/status; done'
+          # Every dashboard process must run as uid 1000 with no capabilities,
+          # no_new_privs set and a seccomp filter loaded (mode 2).
+          pids="$(docker exec addon pgrep -f "[a]pp.main:app" || true)"
+          [ -n "$pids" ] || { echo "::error::no dashboard process is running"; exit 1; }
+          for p in $pids; do
+            st="$(docker exec addon grep -E "^(Uid|CapEff|NoNewPrivs|Seccomp):" "/proc/$p/status")"
+            echo "$st"
+            awk '/^Uid:/ {u=($2$3$4$5=="1000100010001000")}
+                 /^CapEff:/ {c=($2=="0000000000000000")}
+                 /^NoNewPrivs:/ {n=($2=="1")}
+                 /^Seccomp:/ {s=($2=="2")}
+                 END {exit !(u && c && n && s)}' <<<"$st" \
+              || { echo "::error::dashboard process $p does not have the expected privileges"; exit 1; }
+          done
           if docker exec addon pgrep -f "sockguard serve|app.worker_api" >/dev/null; then
             echo "::error::the worker or the socket proxy runs without Docker access"
             exit 1

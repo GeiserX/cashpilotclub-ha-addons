@@ -180,17 +180,40 @@ jobs:
           [ "$(uid_of '[s]ockguard serve')" = 65532 ]
           [ "$(uid_of '[c]ashpilot-worker')" = 1001 ]
           [ "$(uid_of '[c]ashpilot-server')" = 1000 ]
-      # Matrix rows 11-12: verify existing /data/ui, /data/worker, /data/fleet_key
-      # written by 0.1.0 survive an in-place image swap.
+      # Verify existing /data/ui, /data/worker, /data/fleet_key written by 0.1.0
+      # survive an in-place swap to the 4.0 image.
       - name: Verify 0.1.0 data layout survives image swap
         if: matrix.platform == 'linux/amd64'
         run: |
           set -euo pipefail
-          docker exec addon-docker test -f /data/fleet_key
-          docker exec addon-docker test -d /data/ui
-          docker exec addon-docker test -d /data/worker
+          docker volume create addon-upgrade-data >/dev/null
+          # Seed the 0.1.0 on-disk layout and marker files before starting the new image.
+          docker run --rm --entrypoint sh -v addon-upgrade-data:/data cashpilotclub-addon:ci -c '
+            mkdir -p /data/ui /data/worker
+            printf "ui-0.1.0-marker\n" > /data/ui/.upgrade-marker
+            printf "worker-0.1.0-marker\n" > /data/worker/.upgrade-marker
+            printf "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" > /data/fleet_key
+            echo "{\"isolation\": \"off\"}" > /data/options.json
+            chown -R 1000:0 /data/ui
+            chown -R 1001:0 /data/worker
+            chown 0:0 /data/fleet_key && chmod 0640 /data/fleet_key
+          '
+          docker run -d --name addon-upgrade --platform "${{ matrix.platform }}" --init \
+            -v addon-upgrade-data:/data -v /var/run/docker.sock:/run/docker.sock:ro cashpilotclub-addon:ci
+          ok=
+          for _ in $(seq 1 60); do
+            [ "$(docker inspect addon-upgrade --format '{{.State.Running}}')" = true ] || break
+            if [ "$(docker inspect addon-upgrade --format '{{.State.Health.Status}}')" = healthy ]; then
+              ok=1; break
+            fi
+            sleep 5
+          done
+          [ -n "$ok" ] || { docker logs addon-upgrade 2>&1 | tail -40; echo "::error::upgraded container did not become healthy"; exit 1; }
+          [ "$(docker exec addon-upgrade cat /data/ui/.upgrade-marker)" = "ui-0.1.0-marker" ]
+          [ "$(docker exec addon-upgrade cat /data/worker/.upgrade-marker)" = "worker-0.1.0-marker" ]
+          [ "$(docker exec addon-upgrade cat /data/fleet_key)" = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" ]
       - name: Clean up
         if: always()
         run: |
-          docker rm -f addon addon-docker || true
-          docker volume rm -f addon-data addon-docker-data || true
+          docker rm -f addon addon-docker addon-upgrade || true
+          docker volume rm -f addon-data addon-docker-data addon-upgrade-data || true

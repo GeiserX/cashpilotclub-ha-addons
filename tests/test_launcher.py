@@ -131,7 +131,8 @@ class TestChildren:
         assert env["CASHPILOT_WORKER_URL"] == "http://local-cashpilotclub:8081"
         assert env["CASHPILOT_ISOLATION"] == "on"
         assert env["CASHPILOT_UPGRADE_MODE"] == "announce"
-        assert env["CASHPILOT_EARNER_SECRETS"] == "file"
+        assert "CASHPILOT_EARNER_SECRETS" not in env
+        assert "CASHPILOT_UMBREL_SETUP_TOKEN" not in env
         assert "CASHPILOT_PROXY_POLICY" not in env
         assert env["CASHPILOT_HELPER_IMAGE"].startswith("drumsergio/cashpilot-worker:3.6.0@sha256:")
         assert env["CASHPILOT_API_KEY"] == "key"

@@ -241,6 +241,7 @@ def _base_env(name: str, home: str) -> dict[str, str]:
     }
     if os.environ.get("TZ"):
         env["TZ"] = os.environ["TZ"]
+    env.pop("CASHPILOT_UMBREL_SETUP_TOKEN", None)
     return env
 
 
@@ -287,8 +288,6 @@ def children(opts: dict, key: str, docker_gid: int | None, hostname: str) -> lis
         "CASHPILOT_ISOLATION": opts["isolation"],
         # Supervisor updates the add-on; the dashboard must not try.
         "CASHPILOT_UPGRADE_MODE": "announce",
-        # New installs pass earner credentials as files, not container env (D6).
-        "CASHPILOT_EARNER_SECRETS": "file",
         # The worker cannot see its own container (the proxy hides it), so the
         # fence helper and the probes run from this image instead.
         "CASHPILOT_HELPER_IMAGE": _read(HELPER_IMAGE),

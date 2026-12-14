@@ -13,7 +13,6 @@ from types import SimpleNamespace
 import pytest
 
 import launcher
-import render_policy
 
 
 @pytest.fixture
@@ -123,23 +122,31 @@ class TestChildren:
 
     def test_worker_settings(self, etc):
         kids = launcher.children({"isolation": "on"}, "key", 991, "local-cashpilotclub")
-        env = {k.name: k for k in kids}["worker"].env
+        worker = {k.name: k for k in kids}["worker"]
+        env = worker.env
+        assert worker.argv == ["/app/cashpilot-worker"]
         assert env["DOCKER_HOST"] == "unix:///run/cashpilot-docker/docker.sock"
         assert env["CASHPILOT_DATA_DIR"] == "/data/worker"
         assert env["CASHPILOT_UI_URL"] == "http://127.0.0.1:8080"
         assert env["CASHPILOT_WORKER_URL"] == "http://local-cashpilotclub:8081"
         assert env["CASHPILOT_ISOLATION"] == "on"
         assert env["CASHPILOT_UPGRADE_MODE"] == "announce"
-        assert env["CASHPILOT_PROXY_POLICY"] == "bf36af85a1e0f393"
+        assert env["CASHPILOT_EARNER_SECRETS"] == "file"
+        assert "CASHPILOT_PROXY_POLICY" not in env
         assert env["CASHPILOT_HELPER_IMAGE"].startswith("drumsergio/cashpilot-worker:3.6.0@sha256:")
         assert env["CASHPILOT_API_KEY"] == "key"
 
-    def test_dashboard_settings(self, etc):
+    def test_dashboard_settings(self, etc, monkeypatch):
+        monkeypatch.setenv("CASHPILOT_VERSION", "3.7.0")
         ui = launcher.children({"isolation": "auto"}, "key", 991, "h")[-1]
         env = ui.env
+        assert ui.argv == ["/app/cashpilot-server"]
         assert env["CASHPILOT_DATA_DIR"] == "/data/ui"
         assert env["CASHPILOT_BASE_PATH_PROXIES"] == "172.30.32.2"
         assert env["CASHPILOT_FLEET_PORT"] == "off"
+        # §7 #15: dead UI UPGRADE_MODE and CASHPILOT_VERSION are not passed.
+        assert "CASHPILOT_UPGRADE_MODE" not in env
+        assert "CASHPILOT_VERSION" not in env
         # Trusting X-Forwarded-For from any peer would let one forge its address.
         assert "CASHPILOT_TRUSTED_PROXY" not in env
         assert "DOCKER_HOST" not in env
@@ -160,53 +167,6 @@ class TestDrop:
     def test_root_is_refused(self):
         with pytest.raises(SystemExit):
             launcher.drop_and_exec({"uid": 0, "groups": [], "argv": ["true"], "env": {}, "cwd": "/"})
-
-
-POLICY = """\
-listen:
-  socket: /run/cashpilot-docker/docker.sock
-  socket_mode: "0660"
-  socket_gid: 1000
-upstream:
-  socket: /var/run/docker.sock
-request_body:
-  container_create:
-    allowed_devices: [/dev/net/tun, /dev/dri/renderD128, /dev/kfd, /dev/ttyUSB0, /dev/ttyACM0]
-    allowed_device_requests: [{driver: nvidia, allowed_capabilities: [[gpu]]}]
-    allowed_bind_mounts: []
-"""
-
-
-class TestRenderPolicy:
-    def test_hands_the_socket_to_the_worker_group(self):
-        out = render_policy.render(POLICY)
-        assert "  socket_gid: 1001\n" in out
-        assert "socket_gid: 1000" not in out
-        assert out.replace("1001", "1000") == POLICY.replace(
-            "[/dev/net/tun, /dev/dri/renderD128, /dev/kfd, /dev/ttyUSB0, /dev/ttyACM0]", "[/dev/net/tun]"
-        ).replace("[{driver: nvidia, allowed_capabilities: [[gpu]]}]", "[]")
-
-    def test_keeps_the_radios_and_gpus_away(self):
-        """/dev/ttyUSB0 or /dev/ttyACM0 is usually the Zigbee or Z-Wave radio on a Home Assistant machine."""
-        out = render_policy.render(POLICY)
-        assert "    allowed_devices: [/dev/net/tun]\n" in out
-        assert "    allowed_device_requests: []\n" in out
-        for device in ("ttyUSB", "ttyACM", "renderD", "kfd", "nvidia", "gpu"):
-            assert device not in out
-
-    @pytest.mark.parametrize(
-        "change",
-        [
-            ("  socket_gid: 1000\n", ""),
-            ("  socket: /var/run/docker.sock", "  socket: /srv/docker.sock"),
-            ("allowed_bind_mounts: []", "allowed_bind_mounts: [/]"),
-            ("    allowed_devices: [", "    allowed_devices:\n      ["),
-            ("    allowed_device_requests: [", "    allowed_device_requests:\n      ["),
-        ],
-    )
-    def test_refuses_a_policy_it_does_not_know(self, change):
-        with pytest.raises(SystemExit):
-            render_policy.render(POLICY.replace(*change))
 
 
 class FakeProc:

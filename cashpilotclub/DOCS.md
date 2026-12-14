@@ -125,8 +125,8 @@ Backups do not include the earners' Docker volumes. Use CashPilotClub's encrypte
 
 ## Updates
 
-Supervisor updates the add-on. The dashboard's own update button is off (`CASHPILOT_UPGRADE_MODE=announce`).
-The dashboard can tell you about a new release, but it does not update itself.
+Supervisor updates the add-on. The worker locks in-app updates to announcements (`CASHPILOT_UPGRADE_MODE=announce`),
+so the dashboard can tell you about a new release without updating the add-on itself.
 
 ## Uninstall
 

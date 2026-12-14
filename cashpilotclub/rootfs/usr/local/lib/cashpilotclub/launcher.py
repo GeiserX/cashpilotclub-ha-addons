@@ -64,7 +64,8 @@ POLICY = ETC / "sockguard.yaml"
 POLICY_DIGEST = ETC / "policy.digest"
 HELPER_IMAGE = ETC / "helper.image"
 SOCKGUARD = "/usr/local/bin/sockguard"
-PYTHON = "/app/.venv/bin/python"
+SERVER_BIN = "/app/cashpilot-server"
+WORKER_BIN = "/app/cashpilot-worker"
 #: Home Assistant's ingress proxy on the hassio network. Only its prefix header is believed.
 INGRESS_PROXY = "172.30.32.2"
 
@@ -233,16 +234,13 @@ def prepare(proxied: bool) -> None:
 
 def _base_env(name: str, home: str) -> dict[str, str]:
     env = {
-        "PATH": "/app/.venv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+        "PATH": "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
         "HOME": home,
         "TMPDIR": f"/tmp/{name}",
-        "PYTHONUNBUFFERED": "1",
-        "PYTHONDONTWRITEBYTECODE": "1",
         "LANG": "C.UTF-8",
     }
-    for key in ("TZ", "CASHPILOT_VERSION"):
-        if os.environ.get(key):
-            env[key] = os.environ[key]
+    if os.environ.get("TZ"):
+        env["TZ"] = os.environ["TZ"]
     return env
 
 
@@ -259,13 +257,12 @@ def children(opts: dict, key: str, docker_gid: int | None, hostname: str) -> lis
         # Port 8080 serves the box routes too; a second TLS port has nothing to add here.
         "CASHPILOT_FLEET_PORT": "off",
         "CASHPILOT_BASE_PATH_PROXIES": INGRESS_PROXY,
-        "CASHPILOT_UPGRADE_MODE": "announce",
     }
     ui = Child(
         "ui",
         UI_UID,
         (),
-        [PYTHON, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080", "--no-access-log"],
+        [SERVER_BIN],
         ui_env,
     )
     if docker_gid is None:
@@ -290,7 +287,8 @@ def children(opts: dict, key: str, docker_gid: int | None, hostname: str) -> lis
         "CASHPILOT_ISOLATION": opts["isolation"],
         # Supervisor updates the add-on; the dashboard must not try.
         "CASHPILOT_UPGRADE_MODE": "announce",
-        "CASHPILOT_PROXY_POLICY": _read(POLICY_DIGEST),
+        # New installs pass earner credentials as files, not container env (D6).
+        "CASHPILOT_EARNER_SECRETS": "file",
         # The worker cannot see its own container (the proxy hides it), so the
         # fence helper and the probes run from this image instead.
         "CASHPILOT_HELPER_IMAGE": _read(HELPER_IMAGE),
@@ -299,7 +297,7 @@ def children(opts: dict, key: str, docker_gid: int | None, hostname: str) -> lis
         "worker",
         WORKER_UID,
         (),
-        [PYTHON, "-m", "uvicorn", "app.worker_api:app", "--host", "0.0.0.0", "--port", "8081", "--no-access-log"],
+        [WORKER_BIN],
         worker_env,
     )
     return [sockguard, worker, ui]

@@ -133,7 +133,7 @@ jobs:
           grep -q "Protection mode is on" <<<"$logs"
           # Every dashboard process must run as uid 1000 with no capabilities,
           # no_new_privs set and a seccomp filter loaded (mode 2).
-          pids="$(docker exec addon pgrep -f "[a]pp.main:app" || true)"
+          pids="$(docker exec addon pgrep -f "[c]ashpilot-server" || true)"
           [ -n "$pids" ] || { echo "::error::no dashboard process is running"; exit 1; }
           for p in $pids; do
             st="$(docker exec addon grep -E "^(Uid|CapEff|NoNewPrivs|Seccomp):" "/proc/$p/status")"
@@ -145,7 +145,7 @@ jobs:
                  END {exit !(u && c && n && s)}' <<<"$st" \
               || { echo "::error::dashboard process $p does not have the expected privileges"; exit 1; }
           done
-          if docker exec addon pgrep -f "sockguard serve|app.worker_api" >/dev/null; then
+          if docker exec addon pgrep -f "sockguard serve|cashpilot-worker" >/dev/null; then
             echo "::error::the worker or the socket proxy runs without Docker access"
             exit 1
           fi
@@ -164,7 +164,7 @@ jobs:
           for _ in $(seq 1 60); do
             [ "$(docker inspect addon-docker --format '{{.State.Running}}')" = true ] || break
             if [ "$(docker inspect addon-docker --format '{{.State.Health.Status}}')" = healthy ] \
-              && docker exec addon-docker python -c "import http.client as h; c = h.HTTPConnection('127.0.0.1', 8081, timeout=3); c.request('GET', '/api/health'); raise SystemExit(c.getresponse().status != 200)"; then
+              && docker exec addon-docker python3 -c "import http.client as h; c = h.HTTPConnection('127.0.0.1', 8081, timeout=3); c.request('GET', '/api/health'); raise SystemExit(c.getresponse().status != 200)"; then
               ok=1; break
             fi
             sleep 5
@@ -178,8 +178,17 @@ jobs:
           fi
           uid_of() { docker exec addon-docker sh -c "awk '/^Uid:/ {print \$2}' /proc/\$(pgrep -f '$1' | head -n1)/status"; }
           [ "$(uid_of '[s]ockguard serve')" = 65532 ]
-          [ "$(uid_of '[a]pp.worker_api')" = 1001 ]
-          [ "$(uid_of '[a]pp.main:app')" = 1000 ]
+          [ "$(uid_of '[c]ashpilot-worker')" = 1001 ]
+          [ "$(uid_of '[c]ashpilot-server')" = 1000 ]
+      # Matrix rows 11-12: verify existing /data/ui, /data/worker, /data/fleet_key
+      # written by 0.1.0 survive an in-place image swap.
+      - name: Verify 0.1.0 data layout survives image swap
+        if: matrix.platform == 'linux/amd64'
+        run: |
+          set -euo pipefail
+          docker exec addon-docker test -f /data/fleet_key
+          docker exec addon-docker test -d /data/ui
+          docker exec addon-docker test -d /data/worker
       - name: Clean up
         if: always()
         run: |

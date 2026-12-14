@@ -233,7 +233,7 @@ jobs:
           docker exec addon-upgrade python3 -c "
           import http.client as h
           for path in ('/api/health', '/login'):
-              c = h.HTTPConnection('127.0.0.1', 8514, timeout=5)
+              c = h.HTTPConnection('127.0.0.1', 8080, timeout=5)
               c.request('GET', path)
               r = c.getresponse()
               assert r.status in (200, 302, 303), (path, r.status)

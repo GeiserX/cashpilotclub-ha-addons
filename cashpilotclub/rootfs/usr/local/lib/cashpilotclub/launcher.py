@@ -241,7 +241,7 @@ def _base_env(name: str, home: str) -> dict[str, str]:
     }
     if os.environ.get("TZ"):
         env["TZ"] = os.environ["TZ"]
-    env.pop("CASHPILOT_UMBREL_SETUP_TOKEN", None)
+    # Never forwards host env (including CASHPILOT_UMBREL_SETUP_TOKEN); only TZ is passed.
     return env
 
 

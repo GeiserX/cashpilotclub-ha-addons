@@ -2,7 +2,7 @@
 # images, each pinned by version and index digest (one digest serves amd64 and
 # arm64). The worker image is the base (it has nftables, iptables and the secret
 # shim); the dashboard binary comes from the dashboard image, and a minimal
-# python3 layer runs the launcher (D9).
+# python3 layer runs the launcher.
 # A version bump changes all three CashPilotClub lines together; CI checks it.
 ARG CASHPILOT_VERSION=3.7.0
 ARG WORKER_IMAGE=drumsergio/cashpilot-worker:3.7.0@sha256:19a4f7df51e4f6ae5acb0a9c5156a7ee0a8c6c607312d03b4d7e5318f907719d
@@ -16,7 +16,7 @@ FROM ${SOCKGUARD_IMAGE} AS sockguard
 FROM ${WORKER_IMAGE}
 ARG WORKER_IMAGE
 
-# Minimal python3 runtime for the HA launcher (D9; rewritten in Rust in F2).
+# Minimal python3 runtime for the HA launcher.
 # hadolint ignore=DL3008
 RUN apt-get update \
     && apt-get install -y --no-install-recommends python3 \

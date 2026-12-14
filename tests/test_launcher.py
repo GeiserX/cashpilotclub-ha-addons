@@ -145,7 +145,7 @@ class TestChildren:
         assert env["CASHPILOT_DATA_DIR"] == "/data/ui"
         assert env["CASHPILOT_BASE_PATH_PROXIES"] == "172.30.32.2"
         assert env["CASHPILOT_FLEET_PORT"] == "off"
-        # §7 #15: dead UI UPGRADE_MODE and CASHPILOT_VERSION are not passed.
+        # Retired UI UPGRADE_MODE and CASHPILOT_VERSION are not passed.
         assert "CASHPILOT_UPGRADE_MODE" not in env
         assert "CASHPILOT_VERSION" not in env
         # Trusting X-Forwarded-For from any peer would let one forge its address.

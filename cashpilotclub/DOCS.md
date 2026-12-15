@@ -69,11 +69,13 @@ Protection mode back on.
 
 1. On the add-on's **Info** tab, select **Open Web UI**. To get a **CashPilotClub** entry in the
    sidebar, turn on **Show in sidebar** on the same tab.
-2. The welcome page asks for a one-time setup token. The token is in the add-on's **Log** tab, at the
-   end of the line that contains `one-time setup token to create the owner account:`. That line starts
-   with `FIRST-RUN SETUP:`. The welcome page says to run `docker logs cashpilot-ui` and to look for a
-   line that begins "Setup token to create the owner account". On Home Assistant, the **Log** tab
-   replaces that command, and the line in this add-on's CashPilotClub version begins `FIRST-RUN SETUP:`.
+2. The welcome page asks for a one-time setup token. The token is in the add-on's **Log** tab, in the
+   message that contains `FIRST-RUN SETUP:` (a timestamp comes before it). Copy only the token right after
+   `one-time setup token to create the owner account:`: 32 letters, digits, `-` and `_`, up to the first
+   space. The text in brackets after it is not part of the token. The welcome page says to run
+   `docker logs cashpilot-ui` and to look for a line that begins "Setup token to create the owner
+   account". On Home Assistant, the **Log** tab replaces that command, and in this add-on's CashPilotClub
+   version the message reads as described above.
 3. Paste the token on the **Owner account** step, with a username and a password, to create the first
    (owner) account. The token works once and is gone after that.
 

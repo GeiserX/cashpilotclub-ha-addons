@@ -146,6 +146,9 @@ CashPilotClub's [encrypted state export](https://geiserx.github.io/CashPilot/bac
 under **Back these up** on the dashboard's **Payouts** page. It exports only the state the catalog marks as
 irreplaceable, up to 64 MB per service. Other volume data is not backed up.
 
+Home Assistant restores the files as root. When the add-on starts, its launcher gives them back to the
+dashboard's and the worker's own users before it starts them, so a restored database stays writable.
+
 ## Updates
 
 Supervisor updates the add-on. The dashboard's own update button is off (`CASHPILOT_UPGRADE_MODE=announce`).

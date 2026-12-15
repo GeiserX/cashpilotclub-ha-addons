@@ -111,14 +111,17 @@ Port 8080 is closed by default. **Open Web UI** and the sidebar use Home Assista
 
 ## LAN isolation on Home Assistant OS
 
-What holds, with the `isolation` option on `auto` or `on` (with `off` there is no fence):
+What holds. The first two points hold only for earners on the fenced network: with `isolation` on `on`,
+or on `auto` outside legacy mode, and only once each earner runs there (see [Options](#options)).
+Earners on Docker's default bridge (with `off`, in legacy mode, or not moved yet) have no fence.
 
 - Earners run on their own Docker network. The fence drops their traffic to private address ranges, so they
   cannot reach your home network, Home Assistant, Supervisor or other add-ons.
 - The fence also drops traffic to your home's own public IP. Most home routers send a connection to that
   address straight back into the home network (NAT loopback). The worker learns the address by looking it
   up. After a reboot, if that first lookup fails, there is no such drop until a later lookup succeeds. The
-  worker looks again with each heartbeat. In the Docker Compose install, `CASHPILOT_EGRESS_IP` closes this
+  worker remembers a failed lookup for five minutes, then tries again at its next heartbeat (one each
+  minute). In the Docker Compose install, `CASHPILOT_EGRESS_IP` closes this
   gap on a static IP. The add-on has no option for it: `isolation` is its only option.
 - Earners run with no-new-privileges and only the capabilities their catalog entry names (for example
   NET_ADMIN for Mysterium, NET_RAW for Bitping), as in the Docker Compose install. Custom services get
@@ -135,7 +138,8 @@ To test the fence on this machine, select **Check isolation** for this machine's
 which ones answered. CashPilotClub's
 [isolation page](https://geiserx.github.io/CashPilot/isolation/#check-it-from-the-dashboard) says how to
 read the result. The button shows only to an owner account, and only while this machine's worker is
-online. The worker runs only with Protection mode off.
+online and reaches Docker through the proxy: a worker without Docker access does not offer the check. The
+worker runs only with Protection mode off.
 
 What does not hold, or is weaker than in the Docker Compose install:
 

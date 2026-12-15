@@ -66,6 +66,9 @@ You log in twice: first to Home Assistant, then to CashPilotClub. CashPilotClub 
 **LAN isolation** (`isolation`) sets CashPilotClub's `CASHPILOT_ISOLATION`:
 
 - `auto` (default): new installs fence their earners off your home network, Home Assistant and the host.
+  A first install of this add-on is a new install. Earners deployed while the option was `off` can stay
+  on Docker's default bridge with no fence. The dashboard's **Fleet** page then shows **Turn on isolation**,
+  which moves them onto the fenced network.
 - `on`: always fence earners.
 - `off`: earners use Docker's default bridge, with no fence.
 

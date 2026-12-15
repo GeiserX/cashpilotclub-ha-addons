@@ -53,10 +53,17 @@ Because the add-on asks for Docker access, Supervisor rates its security 1, the 
 Protection mode is off, the add-on page shows a "Protection mode disabled" warning.
 
 Turning Protection mode back on stops the worker, not the earners. Earners on this machine keep running,
-and nothing can stop, update or remove them from the dashboard. After the next reboot, nothing puts the
-fence back: the earners lose their internet connection, but they can reach services on the host itself,
-such as Home Assistant's web interface. To stop running earners here,
-remove every service from this machine on the dashboard first, then turn Protection mode back on.
+and nothing can stop, update or remove them from the dashboard. After the next reboot:
+
+- Docker starts most earners again by itself. Mysterium, and copies of a service that run behind a proxy,
+  do not restart by themselves, so they stay stopped.
+- Nothing puts the fence back. Earners on the fenced network that Docker restarts lose their internet
+  connection, but they can reach services on the host itself, such as Home Assistant's web interface.
+- Earners on Docker's default bridge (from `off` or legacy mode) keep their internet connection and stay
+  unfenced, as before.
+
+To stop running earners here, remove every service from this machine on the dashboard first, then turn
+Protection mode back on.
 
 ## First run
 
@@ -76,12 +83,24 @@ You log in twice: first to Home Assistant, then to CashPilotClub. CashPilotClub 
 
 **LAN isolation** (`isolation`) sets CashPilotClub's `CASHPILOT_ISOLATION`:
 
-- `auto` (default): new installs fence their earners off your home network, Home Assistant and the host.
-  A first install of this add-on is a new install. Earners deployed while the option was `off` can stay
-  on Docker's default bridge with no fence. The dashboard's **Fleet** page then shows **Turn on isolation**,
-  which moves them onto the fenced network.
+- `auto` (default): the worker decides from what it finds on this machine. It fences earners off your
+  home network, Home Assistant and the host when there are no earners yet (a first install), or when
+  isolation was on here before: the fenced network exists, or the worker saved a record of it in its data.
+  It runs in legacy mode when it finds earners on Docker's default bridge and neither of those, for
+  example after you used `off`. In legacy mode those earners, and every new one, run on the default bridge
+  with no fence. The dashboard's **Fleet** page then shows **Turn on isolation**.
 - `on`: always fence earners.
 - `off`: earners use Docker's default bridge, with no fence.
+
+On the **Fleet** page:
+
+- **Turn on isolation** (legacy mode) turns the fence on and redeploys each running earner once onto the
+  fenced network.
+- **Move them** shows when isolation is on but some running earners are still on the default bridge. It
+  redeploys them onto the fenced network.
+- Only an owner account sees these buttons.
+- Neither button touches stopped earners. Each one moves the next time you deploy it. If you start it as
+  it is, it stays on the default bridge.
 
 ## Network
 
@@ -94,6 +113,11 @@ What holds, with the `isolation` option on `auto` or `on` (with `off` there is n
 
 - Earners run on their own Docker network. The fence drops their traffic to private address ranges, so they
   cannot reach your home network, Home Assistant, Supervisor or other add-ons.
+- The fence also drops traffic to your home's own public IP. Most home routers send a connection to that
+  address straight back into the home network (NAT loopback). The worker learns the address by looking it
+  up. After a reboot, if that first lookup fails, there is no such drop until a later lookup succeeds. The
+  worker looks again with each heartbeat. In the Docker Compose install, `CASHPILOT_EGRESS_IP` closes this
+  gap on a static IP. The add-on has no option for it: `isolation` is its only option.
 - Earners run with no-new-privileges and only the capabilities their catalog entry names (for example
   NET_ADMIN for Mysterium, NET_RAW for Bitping), as in the Docker Compose install. Custom services get
   none. Some catalog images are pinned by digest; most follow the image's default tag.
@@ -108,14 +132,15 @@ To test the fence on this machine, select **Check isolation** for this machine's
 **Fleet** page. It tries, from an earner's place, the addresses the host itself can reach, and reports
 which ones answered. CashPilotClub's
 [isolation page](https://geiserx.github.io/CashPilot/isolation/#check-it-from-the-dashboard) says how to
-read the result. The button needs the worker, so Protection mode must be off.
+read the result. The button shows only to an owner account, and only while this machine's worker is
+online. The worker runs only with Protection mode off.
 
 What does not hold, or is weaker than in the Docker Compose install:
 
-- After a reboot, earners start before the add-on. Until the worker puts the fence back, an earner can reach
-  services on the host itself, such as Home Assistant's web interface (port 80 or 8123) and other add-ons'
-  open ports. On test machines this took 15 to 30 seconds after Docker started. In that time the earner reached neither the
-  internet nor other machines on the network.
+- After a reboot, earners that Docker restarts by itself start before the add-on. Until the worker puts the
+  fence back, such an earner can reach services on the host itself, such as Home Assistant's web interface
+  (port 80 or 8123) and other add-ons' open ports. On test machines this took 15 to 30 seconds after Docker
+  started. In that time the earner reached neither the internet nor other machines on the network.
 - The proxy lets the worker start a container on the host's network with NET_ADMIN, because the fence
   helper needs that. No earner gets it: the worker allows it only to a catalog entry that declares it,
   and none does. But a worker that was taken over could use it to change the host's firewall.

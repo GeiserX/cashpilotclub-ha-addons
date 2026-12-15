@@ -39,8 +39,10 @@ Fleet page shows the steps. **Open Web UI** and the sidebar do not need the port
 Home Assistant backups include the add-on's `/data` folder: the dashboard's database and keys. A backup
 stops the add-on for a few seconds (a cold backup), so the database is consistent.
 
-Backups do not include the earners' Docker volumes on the worker machines. Use CashPilotClub's encrypted
-state export for those.
+Backups do not include the earners' Docker volumes on the worker machines. For the node identities and
+wallets in them, use CashPilotClub's [encrypted state export](https://geiserx.github.io/CashPilot/backup/):
+**Download backup** under **Back these up** on the dashboard's **Payouts** page. It exports only the state
+the catalog marks as irreplaceable, up to 64 MB per service.
 
 Home Assistant restores the files as root. When the dashboard starts, it gives them back to its own user
 before it drops root, so a restored database stays writable.

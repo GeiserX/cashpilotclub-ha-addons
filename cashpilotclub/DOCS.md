@@ -141,7 +141,10 @@ the machine's own console (a screen and keyboard plugged into it).
 Home Assistant backups include the add-on's `/data` folder: the dashboard's database and keys. A backup
 stops the add-on for a few seconds (a cold backup), so the database is consistent.
 
-Backups do not include the earners' Docker volumes. Use CashPilotClub's encrypted state export for those.
+Backups do not include the earners' Docker volumes. For the node identities and wallets in them, use
+CashPilotClub's [encrypted state export](https://geiserx.github.io/CashPilot/backup/): **Download backup**
+under **Back these up** on the dashboard's **Payouts** page. It exports only the state the catalog marks as
+irreplaceable, up to 64 MB per service. Other volume data is not backed up.
 
 ## Updates
 

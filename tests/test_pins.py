@@ -91,6 +91,23 @@ def test_the_full_add_on_explains_protection_mode():
     assert "Protection mode" in (ROOT / "cashpilotclub" / "DOCS.md").read_text()
 
 
+@pytest.mark.parametrize("page", ["README.md", "cashpilotclub/DOCS.md", "cashpilotclub_dashboard/DOCS.md"])
+def test_the_first_step_opens_the_web_ui(page):
+    # Home Assistant adds no sidebar entry until Show in sidebar is turned on,
+    # so every first step starts from Open Web UI and names that toggle.
+    text = (ROOT / page).read_text()
+    assert "**Open Web UI**" in text and "**Show in sidebar**" in text
+
+
+def test_the_uninstall_removes_what_the_worker_leaves():
+    # An uninstall leaves the earners, their data, the fenced network and a
+    # firewall table; Home Assistant OS has no Docker shell to remove them.
+    docs = (ROOT / "cashpilotclub" / "DOCS.md").read_text()
+    uninstall = docs.split("## Uninstall", 1)[1].split("\n## ", 1)[0]
+    for step in ("delete the service's", "ha supervisor repair", "fenced network", "ha host reboot"):
+        assert step in uninstall, step
+
+
 @pytest.mark.parametrize(("folder", "config"), [("cashpilotclub", FULL), ("cashpilotclub_dashboard", DASHBOARD)])
 def test_the_changelog_names_the_version(folder, config):
     assert f"## {config['version']}\n" in (ROOT / folder / "CHANGELOG.md").read_text()

@@ -96,6 +96,12 @@ What holds, with the `isolation` option on `auto` or `on` (with `off` there is n
 - The worker and the dashboard never get Home Assistant's Supervisor token: the add-on starts each with a
   short list of settings, and the token is not on it.
 
+To test the fence on this machine, select **Check isolation** for this machine's worker on the dashboard's
+**Fleet** page. It tries, from an earner's place, the addresses the host itself can reach, and reports
+which ones answered. CashPilotClub's
+[isolation page](https://geiserx.github.io/CashPilot/isolation/#check-it-from-the-dashboard) says how to
+read the result. The button needs the worker, so Protection mode must be off.
+
 What does not hold, or is weaker than in the Docker Compose install:
 
 - After a reboot, earners start before the add-on. Until the worker puts the fence back, an earner can reach

@@ -167,9 +167,9 @@ remove the earners.
 
 `ha supervisor repair` cleans up Docker on the whole machine, not only what CashPilotClub left. It
 removes every stopped container, every image no container uses, every network no container uses,
-anonymous volumes and the build cache. That includes stopped earners and the fenced network, but also
-things that have nothing to do with CashPilotClub, such as the image of an add-on that is installed but
-not running. Named volumes stay. Running it is optional: use it only if you accept that cleanup. Type it
+every anonymous volume no container uses, and the build cache. That includes stopped earners and the
+fenced network, but also things that have nothing to do with CashPilotClub, such as the image of an add-on
+that is installed but not running. Volumes a container still uses, and named volumes, stay. Running it is optional: use it only if you accept that cleanup. Type it
 in the **Terminal & SSH** add-on, or at the `ha >` prompt on the machine's own console (a screen and
 keyboard plugged into it).
 
@@ -212,7 +212,7 @@ while the add-on runs with Protection mode off.
 3. Uninstall the add-on on its **Info** tab.
 4. Optional: run `ha supervisor repair` to remove the stopped earner containers, their images and the
    fenced network, which no container uses any more. It also removes unrelated stopped containers, unused
-   images and networks, anonymous volumes and the build cache on the whole machine: read
+   images and networks, unused anonymous volumes and the build cache on the whole machine: read
    ["Unsupported software detected"](#unsupported-software-detected) first, which also says where to type
    it. If you skip this step, those leftovers stay and use disk space.
 5. Restart the machine, for example with `ha host reboot` at the `ha >` prompt or in **Terminal & SSH**.

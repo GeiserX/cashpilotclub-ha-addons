@@ -170,8 +170,9 @@ removes every stopped container, every image no container uses, every network no
 every anonymous volume no container uses, and the build cache. That includes stopped earners and the
 fenced network, but also things that have nothing to do with CashPilotClub, such as the image of an add-on
 that is installed but not running. Volumes a container still uses, and named volumes, stay. Running it is optional: use it only if you accept that cleanup. Type it
-in the **Terminal & SSH** add-on, or at the `ha >` prompt on the machine's own console (a screen and
-keyboard plugged into it).
+in the **Terminal & SSH** add-on. That is enough, and you need no access to the machine itself. The
+`ha >` prompt on the machine's own console also takes it; [the host
+shell](#the-host-shell) says how to reach that console.
 
 ## Backups
 
@@ -221,10 +222,23 @@ while the add-on runs with Protection mode off.
 
 The "Unsupported software detected" notice goes away at Supervisor's next check.
 
-A volume you kept in step 2 stays on the machine. The **Terminal & SSH** add-on has no Docker command to
-remove it later. To remove it by hand, use the host shell: type `login` at the `ha >` prompt on the
-machine's own console, then `docker volume rm` with the volume's name. If you install the add-on again
-and deploy the same service, it uses that volume again.
+A volume you kept in step 2 stays on the machine. Removing it later is optional. If you install the add-on
+again and deploy the same service, it uses that volume again. The **Terminal & SSH** add-on has no Docker
+command to remove it. To remove it by hand, open [the host shell](#the-host-shell), then run
+`docker volume rm` with the volume's name.
+
+### The host shell
+
+Home Assistant OS gives a root shell on the host in two ways. Both give full access to the machine, and
+Home Assistant documents them for developers. You need one only to remove a kept volume by hand.
+
+- **The machine's own console.** Plug a screen into the machine's HDMI port and a USB keyboard into a USB
+  port. Home Assistant Green has an HDMI port for this. A virtual machine shows the same console in its
+  console window. Wait for the `ha >` prompt, then type `login`.
+- **SSH on port 22222.** For a machine with no screen output, put your public SSH key in a file named
+  `authorized_keys` on a USB drive labelled `CONFIG`. Plug the drive in, run `ha os import` in **Terminal &
+  SSH**, then connect with `ssh root@homeassistant.local -p 22222`. Home Assistant's [debugging
+  page](https://contributors.home-assistant.io/os/operating-system/debugging/) gives the full steps.
 
 ## Watchdog
 

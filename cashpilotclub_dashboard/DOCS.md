@@ -20,8 +20,11 @@ earners on this machine too, use the **CashPilotClub** add-on from the same repo
 
 1. On the add-on's **Info** tab, select **Open Web UI**. To get a **CashPilotClub** entry in the
    sidebar, turn on **Show in sidebar** on the same tab.
-2. The dashboard asks for a one-time setup token. The token is in the add-on's **Log** tab.
-3. Create your CashPilotClub account.
+2. The welcome page asks for a one-time setup token. The token is in the add-on's **Log** tab, on the
+   line that starts with `Setup token to create the owner account:`. The welcome page says to run
+   `docker logs cashpilot-ui`; on Home Assistant, the **Log** tab replaces that command.
+3. Paste the token on the **Owner account** step, with a username and a password, to create the first
+   (owner) account. The token works once and is gone after that.
 
 You log in twice: first to Home Assistant, then to CashPilotClub. CashPilotClub keeps its own accounts.
 

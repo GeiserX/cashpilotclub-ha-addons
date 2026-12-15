@@ -117,7 +117,9 @@ running. Every earner is such a container. So while earners run, Home Assistant 
 detected". This does not stop updates or backups. The notice goes away at Supervisor's next check after you
 remove the earners.
 
-`ha supervisor repair` removes stopped earner containers and images no container uses. Named volumes stay.
+`ha supervisor repair` removes stopped earner containers, images no container uses and networks no
+container uses. Named volumes stay. Type it in the **Terminal & SSH** add-on, or at the `ha >` prompt on
+the machine's own console (a screen and keyboard plugged into it).
 
 ## Backups
 
@@ -133,9 +135,32 @@ The dashboard can tell you about a new release, but it does not update itself.
 
 ## Uninstall
 
-Remove every service on the dashboard first. Uninstalling the add-on removes only its own container.
-Earner containers keep running, and Home Assistant keeps reporting unsupported software. The worker cannot
-tell an uninstall from an update or a reboot, so it does not remove earners when it stops.
+Uninstalling the add-on removes only its own container. The earners keep running and earning. Their data,
+the fenced network and its firewall table stay on the machine, and Home Assistant keeps reporting
+unsupported software. The worker cannot tell an uninstall from an update or a reboot, so it does not remove
+earners when it stops.
+
+To remove everything, follow these steps in order. Only the worker can remove earners, so do steps 1 and 2
+while the add-on runs with Protection mode off.
+
+1. Decide what you keep. Deleting a service's data deletes its node identity or wallet for good: a new
+   node starts from zero. Cash out each provider first, and back up the identities you keep with the
+   [encrypted state export](https://geiserx.github.io/CashPilot/backup/). CashPilotClub's
+   [removal page](https://geiserx.github.io/CashPilot/uninstall/#before-you-start) says what each service
+   loses.
+2. On the dashboard, remove every service from this machine. When it asks whether to delete the service's
+   data too, say yes, unless you keep it. Deleting needs an owner account and your password.
+3. Uninstall the add-on on its **Info** tab.
+4. Run `ha supervisor repair` (see
+   ["Unsupported software detected"](#unsupported-software-detected) for where to type it). It removes the
+   stopped earner containers, their images and the fenced network, which no container uses any more.
+5. Restart the machine, for example with `ha host reboot` at the same prompt. The fence's firewall table
+   lives only in the running system, and nothing writes it again once the add-on is gone.
+
+The "Unsupported software detected" notice goes away at Supervisor's next check.
+
+A volume you kept in step 2 stays on the machine. Home Assistant OS gives you no Docker command to remove it
+later. If you install the add-on again and deploy the same service, it uses that volume again.
 
 ## Watchdog
 

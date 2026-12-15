@@ -52,6 +52,12 @@ What the add-on does to contain it:
 Because the add-on asks for Docker access, Supervisor rates its security 1, the lowest rating. While
 Protection mode is off, the add-on page shows a "Protection mode disabled" warning.
 
+Turning Protection mode back on stops the worker, not the earners. Earners on this machine keep running,
+and nothing can stop, update or remove them from the dashboard. After the next reboot, nothing puts the
+fence back: the earners lose their internet connection, but they can reach services on the host itself,
+such as Home Assistant's web interface. To stop running earners here,
+remove every service from this machine on the dashboard first, then turn Protection mode back on.
+
 ## First run
 
 1. On the add-on's **Info** tab, select **Open Web UI**. To get a **CashPilotClub** entry in the

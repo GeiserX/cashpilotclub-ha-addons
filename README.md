@@ -9,7 +9,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/GeiserX/cashpilotclub-ha-addons?style=flat-square" alt="License"></a>
 </p>
 
-CashPilotClub add-ons for Home Assistant: run the [CashPilotClub](https://github.com/GeiserX/CashPilot) dashboard, and the earners it manages, on a Home Assistant OS machine with no separate Docker host. The dashboard opens in Home Assistant's sidebar, and the add-on keeps CashPilotClub's rule that its worker never holds the raw Docker socket.
+CashPilotClub add-ons for Home Assistant: run the [CashPilotClub](https://github.com/GeiserX/CashPilot) dashboard, and the earners it manages, on a Home Assistant OS machine with no separate Docker host. The dashboard opens inside Home Assistant, and the add-on keeps CashPilotClub's rule that its worker never holds the raw Docker socket.
 
 Its companion is the [cashpilot-ha](https://github.com/GeiserX/cashpilot-ha) integration (in HACS). The add-on runs the CashPilotClub server on Home Assistant OS, and the integration shows that server's earnings and service health in Home Assistant as sensors you can put on dashboards and use in automations. Install both to get the full set.
 
@@ -17,8 +17,8 @@ Its companion is the [cashpilot-ha](https://github.com/GeiserX/cashpilot-ha) int
 
 - **CashPilotClub**: the dashboard, a worker and the sockguard socket proxy in one add-on. The worker deploys earners on this machine through the proxy, never the raw socket.
 - **CashPilotClub Dashboard**: the dashboard alone, with no Docker access, for workers on other machines.
-- The dashboard opens in the sidebar through Home Assistant's ingress, behind Home Assistant's login.
-- Earners are fenced off your home network, Home Assistant, Supervisor and the other add-ons by default.
+- The dashboard opens through Home Assistant's ingress (**Open Web UI**, or a sidebar entry you turn on), behind Home Assistant's login.
+- Earners are fenced off your home network, Home Assistant, Supervisor and the other add-ons by default. One exception is legacy mode: the worker finds earners on Docker's default bridge (for example after `isolation` was `off`) and no sign that isolation was on here before. It then keeps those earners, and new ones, unfenced until you select **Turn on isolation** on the dashboard's **Fleet** page. If isolation was on here before, new earners are fenced, and **Move them** on the same page moves the running earners still outside the fence ([Options](cashpilotclub/DOCS.md#options)). The fence has limits: for a short time after a reboot (15 to 30 seconds on test machines), an earner that restarts by itself can reach services on the host itself, such as Home Assistant's web interface. The add-on's documentation lists every limit under [What does not hold](cashpilotclub/DOCS.md#lan-isolation-on-home-assistant-os).
 - Each process runs as its own user with no capabilities and a seccomp filter. The proxy refuses privileged containers, host folders and every container the worker did not create.
 - Built on your machine from CashPilotClub's published images, pinned by version and digest.
 - amd64 and aarch64 (Raspberry Pi 4 and 5, Home Assistant Green and Yellow, most mini PCs).
@@ -33,7 +33,7 @@ Or add it by hand: **Settings** > **Add-ons** > **Add-on store** > the menu > **
 https://github.com/GeiserX/cashpilotclub-ha-addons
 ```
 
-Install **CashPilotClub**, start it, and open **CashPilotClub** in the sidebar. The one-time setup token for the first account is in the add-on's **Log** tab. Before you let it run earners, read its **Documentation** tab: it needs Protection mode off, and the tab says what that grants.
+Install **CashPilotClub**, start it, and select **Open Web UI** on its **Info** tab. To get a **CashPilotClub** entry in the sidebar, turn on **Show in sidebar** on the same tab. The one-time setup token for the first account is in the add-on's **Log** tab. Before you let it run earners, read its **Documentation** tab: it needs Protection mode off, and the tab says what that grants.
 
 ## Documentation
 

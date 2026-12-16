@@ -112,7 +112,7 @@ Use a spare Home Assistant OS machine (a Green if you have one), not the one tha
 3. Turn Protection mode off as the docs say. Deploy one earner. Run Check isolation from the Fleet page.
 4. Reboot the machine. Note how long earners run before the fence is back.
 5. Take a Home Assistant backup and the encrypted export. Restore the backup and check the dashboard still works.
-6. Turn Protection mode back on. What happens to the earner?
-7. Remove everything with the five uninstall steps in `DOCS.md`, including the host shell step. Is anything left on the machine or at the provider?
+6. Turn Protection mode back on and restart the add-on, as the docs require. What happens to the earner?
+7. Remove everything with the five uninstall steps in `DOCS.md`. If you also want to verify removing a kept volume, follow the separate host-shell procedure in `DOCS.md`. Is anything left on the machine or at the provider?
 
 Send the notes and any screenshots to the owner privately. Do not include keys, tokens or addresses.

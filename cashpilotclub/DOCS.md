@@ -101,8 +101,9 @@ On the **Fleet** page:
 - **Move them** shows when isolation is on but some running earners are still on the default bridge. It
   redeploys them onto the fenced network.
 - Only an owner account sees these buttons.
-- Neither button touches stopped earners. Each one moves the next time you deploy it. If you start it as
-  it is, it stays on the default bridge.
+- Services with no running copies remain unchanged. Each one moves the next time you deploy it, and
+  starting it as it is leaves it on the default bridge. If a service has multiple recorded copies and at
+  least one is running, redeploying that service can restart its stopped copies too.
 
 ## Network
 
